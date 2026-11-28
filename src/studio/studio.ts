@@ -61,6 +61,8 @@ const PATCHES: Patch[] = [
 ];
 
 const EXTRA_CSS = `
+/* Without this, the server's headless Chromium spaces some letters apart ("InfyS trat") in the PDF and the preview. */
+* { text-rendering:geometricPrecision; }
 [hidden]:not([hidden=until-found i]) { display:none !important; }
 .sig-blank { position:relative; }
 .ix-mk { position:absolute; top:0; left:0; font-size:6px; line-height:1; color:#fff; white-space:nowrap; }
