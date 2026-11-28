@@ -4,37 +4,8 @@ import { locateFields } from "../src/letter/locate.js";
 import { MARKERS } from "../src/letter/markers.js";
 import { htmlToPdf } from "../src/letter/pdf.js";
 import { loadStudio, scriptJson } from "../src/studio/studio.js";
-import { FIXTURE_PDF, ORIGIN, setup } from "./helpers.js";
+import { FIXTURE_PDF, LETTER, ORIGIN, setup } from "./helpers.js";
 
-export const LETTER = {
-  tpl: "general",
-  dept: "Human Resources",
-  email: "business@infystrat.com",
-  office: "johannesburg",
-  oCompany: "InfyStrat Software Services",
-  oOffice: "Global HQ · 14 Eglin Road, Sunninghill, Sandton, Johannesburg 2191, South Africa",
-  oPhone: "+27 010 109 4100",
-  oEmail: "business@infystrat.com",
-  oWeb: "www.infystrat.com",
-  type: "Letter",
-  cls: "internal",
-  clsText: "Internal. Not for distribution outside InfyStrat.",
-  ref: "Given when you submit",
-  date: "2026-11-28",
-  rName: "Jane Doe",
-  rAddr: "12 Main Road\nSandton",
-  subject: "Experience letter",
-  salutation: "Dear Jane,",
-  body: "First paragraph.\n\nSecond paragraph.",
-  closing: "Yours sincerely,",
-  sName: "Someone typed in the browser",
-  sTitle: "Anything",
-  sOrg: "Human Resources, InfyStrat Software Services",
-  sigMode: "typed",
-  sigImg: "data:image/png;base64,AAAA",
-  two: true,
-  s2Name: "Second",
-};
 
 async function ready() {
   const t = setup();

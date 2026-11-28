@@ -10,6 +10,7 @@ import type { LetterRepo, Repo } from "./repo.js";
 import type { LetterDeps } from "./letter/service.js";
 import { letterRoutes } from "./routes/letters.js";
 import { adminRoutes } from "./routes/admin.js";
+import { webhookRoutes } from "./sign/webhook.js";
 
 export function createApp(cfg: Config, repo: Repo, letters: Omit<LetterDeps, "repo" | "appUrl"> & { letters: LetterRepo }): Hono<Env> {
   const app = new Hono<Env>();
@@ -22,6 +23,9 @@ export function createApp(cfg: Config, repo: Repo, letters: Omit<LetterDeps, "re
   });
   app.use("/brand/*", serveStatic({ root: "./public" }));
   app.get("/favicon.ico", serveStatic({ path: "./public/brand/favicon.ico" }));
+
+  // Server-to-server: checked by its shared secret, not by session or origin.
+  app.route("/", webhookRoutes({ repo, letters: letters.letters, sign: letters.sign, secret: cfg.SIGN_WEBHOOK_SECRET }));
 
   app.use(
     "*",

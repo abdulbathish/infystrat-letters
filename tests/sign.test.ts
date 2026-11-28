@@ -47,4 +47,17 @@ describe("InfyStrat Sign client", () => {
     }) as unknown as typeof fetch;
     await expect(new SignClient("https://sign.example", "t", fake).send(req)).rejects.toThrow("Could not reach InfyStrat Sign at https://sign.example (ECONNREFUSED)");
   });
+
+  it("downloads the signed PDF of an envelope's document", async () => {
+    const urls: string[] = [];
+    const fake = (async (url: URL) => {
+      urls.push(String(url));
+      return urls.length === 1
+        ? new Response(JSON.stringify({ id: "envelope_abc", envelopeItems: [{ id: "item_1" }] }), { status: 200 })
+        : new Response(new Uint8Array([37, 80, 68, 70]), { status: 200, headers: { "content-type": "application/pdf" } });
+    }) as unknown as typeof fetch;
+    const pdf = await new SignClient("https://sign.example", "api_123", fake).downloadSigned("envelope_abc");
+    expect(pdf.toString()).toBe("%PDF");
+    expect(urls).toEqual(["https://sign.example/api/v2/envelope/envelope_abc", "https://sign.example/api/v2/envelope/item/item_1/download?version=signed"]);
+  });
 });

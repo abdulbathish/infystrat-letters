@@ -86,6 +86,11 @@ const migrations: string[] = [
     PRIMARY KEY (department, year)
   );
   `,
+  // 3: what InfyStrat Sign reports back through its webhook.
+  `
+  ALTER TABLE letters ADD COLUMN opened_at TEXT;
+  ALTER TABLE letters ADD COLUMN signed_pdf BLOB;
+  `,
 ];
 
 export function openDb(path: string): DB {

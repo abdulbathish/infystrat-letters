@@ -34,6 +34,8 @@ const schema = z
     /** InfyStrat Sign address and an API token from Settings > API tokens. Letters can't be sent without them. */
     SIGN_URL: z.url().default("https://sign.infystrat.com"),
     SIGN_API_TOKEN: z.string().default(""),
+    // Shared secret InfyStrat Sign sends in X-Documenso-Secret with each webhook call.
+    SIGN_WEBHOOK_SECRET: z.string().default(""),
     /** Chromium used to print letters to PDF. */
     CHROMIUM_PATH: z.string().default("/usr/bin/chromium"),
   })

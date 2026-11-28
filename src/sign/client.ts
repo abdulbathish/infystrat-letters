@@ -15,6 +15,8 @@ export interface SendRequest {
 export interface SignApi {
   /** Create the envelope with its signer and fields, then send it. Returns the envelope id. */
   send(req: SendRequest): Promise<string>;
+  /** The completed, signed PDF of an envelope (with Sign's audit page). */
+  downloadSigned(envelopeId: string): Promise<Buffer>;
 }
 
 export class SignError extends Error {}
@@ -28,6 +30,11 @@ export class SignClient implements SignApi {
   ) {}
 
   private async call(path: string, init: RequestInit): Promise<unknown> {
+    const text = await (await this.request(path, init)).text();
+    return text ? JSON.parse(text) : {};
+  }
+
+  private async request(path: string, init: RequestInit): Promise<Response> {
     let res: Response;
     try {
       res = await this.fetchImpl(new URL(`/api/v2${path}`, this.baseUrl), {
@@ -39,15 +46,23 @@ export class SignClient implements SignApi {
       const cause = e instanceof Error ? ((e.cause as Error | undefined)?.message ?? e.message) : String(e);
       throw new SignError(`Could not reach InfyStrat Sign at ${this.baseUrl} (${cause})`);
     }
-    const text = await res.text();
     if (!res.ok) {
+      const text = await res.text();
       let msg = text.slice(0, 300);
       try {
         msg = (JSON.parse(text) as { message?: string }).message ?? msg;
       } catch {}
       throw new SignError(`InfyStrat Sign ${path} failed (${res.status}): ${msg}`);
     }
-    return text ? JSON.parse(text) : {};
+    return res;
+  }
+
+  async downloadSigned(envelopeId: string): Promise<Buffer> {
+    const env = (await this.call(`/envelope/${encodeURIComponent(envelopeId)}`, { method: "GET" })) as { envelopeItems?: { id: string }[] };
+    const item = env.envelopeItems?.[0]?.id;
+    if (!item) throw new SignError(`InfyStrat Sign envelope ${envelopeId} has no document`);
+    const res = await this.request(`/envelope/item/${encodeURIComponent(item)}/download?version=signed`, { method: "GET" });
+    return Buffer.from(await res.arrayBuffer());
   }
 
   async send(req: SendRequest): Promise<string> {

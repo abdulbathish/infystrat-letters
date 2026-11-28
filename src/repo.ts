@@ -175,10 +175,12 @@ export interface LetterRow {
   created_at: string;
   sent_at: string | null;
   completed_at: string | null;
+  opened_at: string | null;
+  has_signed_pdf: number;
 }
 
 const LETTER_COLS =
-  "id, reference, department, title, content, role_code, role_title, signer_name, signer_email, creator_email, status, placement, envelope_id, last_error, created_at, sent_at, completed_at";
+  "id, reference, department, title, content, role_code, role_title, signer_name, signer_email, creator_email, status, placement, envelope_id, last_error, created_at, sent_at, completed_at, opened_at, (signed_pdf IS NOT NULL) AS has_signed_pdf";
 
 export class LetterRepo {
   constructor(private db: DB) {}
@@ -251,6 +253,35 @@ export class LetterRepo {
 
   setError(id: number, message: string): void {
     this.db.prepare("UPDATE letters SET last_error = ? WHERE id = ?").run(message.slice(0, 500), id);
+  }
+
+  /** The letter a Sign webhook is about: our externalId is "letters:<id>". */
+  forWebhook(externalId: string | null, envelopeId: string): LetterRow | undefined {
+    const m = /^letters:(\d+)$/.exec(externalId ?? "");
+    const l = m ? this.get(Number(m[1])) : (this.db.prepare(`SELECT ${LETTER_COLS} FROM letters WHERE envelope_id = ?`).get(envelopeId) as LetterRow | undefined);
+    // Both ids must agree, so a guessed externalId cannot change another letter.
+    return l && l.envelope_id === envelopeId ? l : undefined;
+  }
+
+  markOpened(id: number, at: string): void {
+    this.db.prepare("UPDATE letters SET opened_at = COALESCE(opened_at, ?) WHERE id = ?").run(at, id);
+  }
+
+  /** Moves a sent letter to its final state. Returns false if it was not pending (a repeated or late call). */
+  finish(id: number, status: "completed" | "declined" | "cancelled", at: string, note = ""): boolean {
+    return (
+      this.db
+        .prepare("UPDATE letters SET status = ?, completed_at = ?, last_error = ? WHERE id = ? AND status = 'pending'")
+        .run(status, at, note.slice(0, 500), id).changes > 0
+    );
+  }
+
+  saveSignedPdf(id: number, pdf: Buffer): void {
+    this.db.prepare("UPDATE letters SET signed_pdf = ? WHERE id = ?").run(pdf, id);
+  }
+
+  signedPdf(id: number): Buffer | undefined {
+    return (this.db.prepare("SELECT signed_pdf FROM letters WHERE id = ?").get(id) as { signed_pdf: Buffer | null } | undefined)?.signed_pdf ?? undefined;
   }
 
   /** Only drafts can be deleted; sent letters are kept as records. */

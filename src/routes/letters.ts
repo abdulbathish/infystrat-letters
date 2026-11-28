@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { Env } from "../auth.js";
 import { requireUser } from "../auth.js";
 import { canSee, createFromStudio, type LetterDeps, sendDraft, UserError } from "../letter/service.js";
+import { fetchSignedPdf } from "../sign/webhook.js";
 import { HomePage, LetterPage } from "../views/pages.js";
 
 export function letterRoutes(d: LetterDeps): Hono<Env> {
@@ -63,6 +64,20 @@ export function letterRoutes(d: LetterDeps): Hono<Env> {
     return c.body(new Uint8Array(pdf), 200, {
       "content-type": "application/pdf",
       "content-disposition": `inline; filename="InfyStrat-${l.reference.replaceAll("/", "-")}.pdf"`,
+      "cache-control": "private, no-store",
+    });
+  });
+
+  r.get("/letters/:id{[0-9]+}/signed", async (c) => {
+    const me = c.get("me")!;
+    const l = load(me, c.req.param("id"));
+    if (!l || l.status !== "completed" || !l.envelope_id) return c.notFound();
+    // Normally kept when Sign reports completion; fetched here if that did not work at the time.
+    const pdf = d.letters.signedPdf(l.id) ?? (await fetchSignedPdf(d, l.id, l.envelope_id));
+    if (!pdf) return c.text("The signed PDF is not available from InfyStrat Sign yet. Try again in a minute.", 503);
+    return c.body(new Uint8Array(pdf), 200, {
+      "content-type": "application/pdf",
+      "content-disposition": `inline; filename="InfyStrat-${l.reference.replaceAll("/", "-")}-signed.pdf"`,
       "cache-control": "private, no-store",
     });
   });

@@ -178,7 +178,7 @@ export const LetterPage = (p: { me: Me; letter: LetterRow; canSend: boolean; ok?
             <p class="lead">{l.reference} · to be signed by {l.signer_name} ({l.role_title}) · <StatusTag status={l.status} /></p>
           </div>
         </div>
-        <Msg ok={p.ok} err={p.err || l.last_error || undefined} />
+        <Msg ok={p.ok} err={p.err || (l.status === "draft" || l.status === "completed" ? l.last_error : "") || undefined} />
         {l.status === "draft" && (
           <div class="card actions">
             <p>Check the PDF below. It is printed without the draft watermark, and InfyStrat Sign puts the signature above the line and the signing date on the "Date signed" line. Sending emails <b>{l.signer_email}</b> through InfyStrat Sign.</p>
@@ -193,13 +193,29 @@ export const LetterPage = (p: { me: Me; letter: LetterRow; canSend: boolean; ok?
             {!p.canSend && <p class="muted">Sending is switched off until the InfyStrat Sign API token is set on the server.</p>}
           </div>
         )}
-        {l.status === "pending" && <div class="card">Sent {when(l.sent_at)}. {l.signer_name} has been emailed a link to sign.</div>}
+        {l.status === "pending" && (
+          <div class="card">
+            Sent {when(l.sent_at)}. {l.signer_name} has been emailed a link to sign.
+            {l.opened_at ? ` They opened it ${when(l.opened_at)}.` : " They have not opened it yet."}
+          </div>
+        )}
+        {l.status === "completed" && (
+          <div class="card actions">
+            <p>Signed by {l.signer_name}, {when(l.completed_at)}. The signed PDF includes InfyStrat Sign's signing certificate.</p>
+            <div class="row-btns">
+              <a class="btn" href={`/letters/${l.id}/signed`} target="_blank" rel="noopener">Open the signed PDF</a>
+            </div>
+          </div>
+        )}
+        {(l.status === "declined" || l.status === "cancelled") && (
+          <div class="card">{l.status === "declined" ? `Declined by ${l.signer_name}` : "Cancelled"}, {when(l.completed_at)}. Make a new letter if it is still needed.</div>
+        )}
         <dl class="facts card">
           <div><dt>Created by</dt><dd>{l.creator_email}, {when(l.created_at)}</dd></div>
           <div><dt>Signer</dt><dd>{l.signer_name} · {l.signer_email}</dd></div>
           {l.envelope_id && <div><dt>InfyStrat Sign</dt><dd>Envelope {l.envelope_id}</dd></div>}
         </dl>
-        <iframe class="pdf" src={`/letters/${l.id}/pdf`} title={`PDF of ${l.reference}`}></iframe>
+        <iframe class="pdf" src={l.has_signed_pdf ? `/letters/${l.id}/signed` : `/letters/${l.id}/pdf`} title={`PDF of ${l.reference}`}></iframe>
         <p class="muted"><a href={`/letters/${l.id}/pdf`} target="_blank" rel="noopener">Open the PDF in a new tab</a></p>
       </>
     ),
