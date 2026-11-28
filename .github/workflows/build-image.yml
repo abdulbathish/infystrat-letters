@@ -60,4 +60,5 @@ jobs:
           docker rm -f t
       - name: Summary
         if: github.event_name != 'pull_request'
-        run: echo "Image: \`$(echo "${{ steps.meta.outputs.tags }}" | head -1)\`" >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          echo "Image: \`$(echo "${{ steps.meta.outputs.tags }}" | head -1)\`" >> "$GITHUB_STEP_SUMMARY"
