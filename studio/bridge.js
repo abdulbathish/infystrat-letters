@@ -50,9 +50,22 @@
   if (refHelp) refHelp.textContent = "The next number in the department's series is given when you submit.";
   if (ref.value !== REF_NOTE) set("ref", REF_NOTE);
 
+  /* Section 3: the addressee's email. Sign emails them the signed letter once it is signed. The Studio itself has no
+     such field, so the bridge keeps it (in this browser, next to the Studio's own autosave) and adds it on submit. */
+  const LS_REMAIL = "infystrat-letters-recipient-email";
+  const emailField = document.createElement("div");
+  emailField.className = "f full";
+  emailField.innerHTML = '<label for="ixEmail">Recipient email</label><input type="email" id="ixEmail" placeholder="Optional" autocomplete="off">' +
+    "<small>Once the letter is signed, InfyStrat Sign emails them the signed PDF. You get a copy too.</small>";
+  $("rAddr").closest(".f").after(emailField);
+  const rEmail = $("ixEmail");
+  try { rEmail.value = localStorage.getItem(LS_REMAIL) || ""; } catch (e) { /* storage blocked */ }
+  rEmail.addEventListener("input", (e) => { e.stopPropagation(); try { localStorage.setItem(LS_REMAIL, rEmail.value.trim()); } catch (er) { /* storage blocked */ } });
+  $("btnNew").addEventListener("click", () => { rEmail.value = ""; try { localStorage.removeItem(LS_REMAIL); } catch (e) { /* storage blocked */ } });
+
   /* Section 5: the signer is the person who holds the chosen role. */
   const lock = document.querySelector(".lock");
-  lock.innerHTML = "<span><b>Signed through InfyStrat Sign.</b> Pick the role that signs. When you submit, the letter is printed without the watermark and goes to that person to sign. Their name and title come from the role.</span>";
+  lock.innerHTML = "<span><b>Signed through InfyStrat Sign.</b> Pick the role that signs. When you submit, the letter is printed without the watermark and goes to that person to sign, with a one-time code sent to their email. Their name and title come from the role.</span>";
   ["signer", "sContact"].forEach(hideField);
   document.querySelectorAll('input[name="sigMode"]').forEach((r) => { const f = r.closest(".f"); if (f) f.hidden = true; });
   hideField("sigFile");
@@ -99,6 +112,8 @@
     const open = TEXT.filter((k) => (k !== "acceptText" || letter.accept) && PH_RE.test(String(letter[k] || "")));
     if (open.length) { toast("Fill in the highlighted fields first. Use the fields counter at the top to find them."); return; }
     if (!String(letter.subject || "").trim()) { toast("Add a subject."); $("subject").focus(); return; }
+    letter.rEmail = rEmail.value.trim();
+    if (letter.rEmail && !rEmail.checkValidity()) { toast("Check the recipient email."); rEmail.focus(); return; }
     submit.disabled = true;
     const label = submit.textContent;
     submit.textContent = "Preparing the PDF…";
@@ -111,7 +126,7 @@
       });
       const out = await res.json().catch(() => ({}));
       if (!res.ok || !out.id) throw new Error(out.error || "The letter could not be prepared. Try again.");
-      try { localStorage.removeItem("infystrat-letter-current-v2"); } catch (e) { /* storage blocked */ }
+      try { localStorage.removeItem("infystrat-letter-current-v2"); localStorage.removeItem(LS_REMAIL); } catch (e) { /* storage blocked */ }
       location.href = "/letters/" + out.id;
     } catch (e) {
       toast(e.message);

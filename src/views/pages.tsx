@@ -163,7 +163,7 @@ export const HomePage = (p: { me: Me; letters: LetterRow[]; ok?: string | undefi
     ),
   });
 
-export const LetterPage = (p: { me: Me; letter: LetterRow; canSend: boolean; ok?: string | undefined; err?: string | undefined }) => {
+export const LetterPage = (p: { me: Me; letter: LetterRow; canSend: boolean; copies: { email: string }[]; signerOtp: boolean; ok?: string | undefined; err?: string | undefined }) => {
   const l = p.letter;
   return Layout({
     me: p.me,
@@ -212,7 +212,8 @@ export const LetterPage = (p: { me: Me; letter: LetterRow; canSend: boolean; ok?
         )}
         <dl class="facts card">
           <div><dt>Created by</dt><dd>{l.creator_email}, {when(l.created_at)}</dd></div>
-          <div><dt>Signer</dt><dd>{l.signer_name} · {l.signer_email}</dd></div>
+          <div><dt>Signer</dt><dd>{l.signer_name} · {l.signer_email}{p.signerOtp ? ", with a one-time code sent to that email" : ""}</dd></div>
+          <div><dt>Signed copy to</dt><dd>{p.copies.length ? p.copies.map((c) => c.email).join(", ") : "No one"}</dd></div>
           {l.envelope_id && <div><dt>InfyStrat Sign</dt><dd>Envelope {l.envelope_id}</dd></div>}
         </dl>
         <iframe class="pdf" src={l.has_signed_pdf ? `/letters/${l.id}/signed` : `/letters/${l.id}/pdf`} title={`PDF of ${l.reference}`}></iframe>

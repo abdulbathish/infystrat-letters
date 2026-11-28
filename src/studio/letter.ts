@@ -33,6 +33,7 @@ export const studioLetter = z.object({
   due: date,
   yourRef: s(120),
   rName: s(200),
+  rEmail: z.union([z.literal(""), z.string().trim().toLowerCase().pipe(z.email("Enter a valid recipient email").max(200))]).default(""),
   rTitle: s(200),
   rOrg: s(200),
   rAddr: s(600),

@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import type { Env } from "../auth.js";
 import { requireUser } from "../auth.js";
-import { canSee, createFromStudio, type LetterDeps, sendDraft, UserError } from "../letter/service.js";
+import { canSee, copiesOf, createFromStudio, type LetterDeps, sendDraft, UserError } from "../letter/service.js";
 import { fetchSignedPdf } from "../sign/webhook.js";
 import { HomePage, LetterPage } from "../views/pages.js";
 
@@ -53,7 +53,7 @@ export function letterRoutes(d: LetterDeps): Hono<Env> {
     const l = load(me, c.req.param("id"));
     if (!l) return c.notFound();
     const ok = c.req.query("m") === "sent" ? "Sent. The signer has been emailed a link to sign." : undefined;
-    return c.html(LetterPage({ me, letter: l, canSend: Boolean(d.sign), ok }));
+    return c.html(LetterPage({ me, letter: l, canSend: Boolean(d.sign), copies: copiesOf(l), signerOtp: d.signerOtp ?? true, ok }));
   });
 
   r.get("/letters/:id{[0-9]+}/pdf", (c) => {
@@ -91,7 +91,7 @@ export function letterRoutes(d: LetterDeps): Hono<Env> {
       return c.redirect(`/letters/${l.id}?m=sent`, 303);
     } catch (e) {
       if (!(e instanceof UserError)) throw e;
-      return c.html(LetterPage({ me, letter: d.letters.get(l.id)!, canSend: Boolean(d.sign), err: e.message }), 400);
+      return c.html(LetterPage({ me, letter: d.letters.get(l.id)!, canSend: Boolean(d.sign), copies: copiesOf(l), signerOtp: d.signerOtp ?? true, err: e.message }), 400);
     }
   });
 

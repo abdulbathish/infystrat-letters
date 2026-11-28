@@ -47,7 +47,7 @@ export function createApp(cfg: Config, repo: Repo, letters: Omit<LetterDeps, "re
   app.route("/", authRoutes(cfg, repo));
   app.route("/admin", adminRoutes(cfg, repo));
 
-  app.route("/", letterRoutes({ ...letters, repo, appUrl: cfg.APP_URL }));
+  app.route("/", letterRoutes({ ...letters, repo, appUrl: cfg.APP_URL, signerOtp: cfg.SIGN_SIGNER_OTP === "1" }));
 
   app.notFound((c) => c.text("Not found", 404));
   app.onError((err, c) => {

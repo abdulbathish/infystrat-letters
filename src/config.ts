@@ -36,6 +36,8 @@ const schema = z
     SIGN_API_TOKEN: z.string().default(""),
     // Shared secret InfyStrat Sign sends in X-Documenso-Secret with each webhook call.
     SIGN_WEBHOOK_SECRET: z.string().default(""),
+    // "0" turns off the emailed one-time code signers must enter before signing.
+    SIGN_SIGNER_OTP: z.enum(["0", "1"]).default("1"),
     /** Chromium used to print letters to PDF. */
     CHROMIUM_PATH: z.string().default("/usr/bin/chromium"),
   })

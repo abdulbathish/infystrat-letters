@@ -6,6 +6,10 @@ export interface SendRequest {
   fileName: string;
   pdf: Buffer;
   signer: { name: string; email: string };
+  /** People who get the signed letter from Sign once it is complete (the addressee, the creator). */
+  copies: { name: string; email: string }[];
+  /** Sign emails the signer a one-time code that they must enter before they can sign. */
+  signerOtp: boolean;
   signature: FieldPlace;
   date: FieldPlace;
   subject: string;
@@ -77,8 +81,10 @@ export class SignClient implements SignApi {
           name: req.signer.name,
           role: "SIGNER",
           signingOrder: 1,
+          ...(req.signerOtp ? { accessAuth: ["TWO_FACTOR_AUTH"] } : {}),
           fields: [field("SIGNATURE", req.signature), field("DATE", req.date)],
         },
+        ...req.copies.map((c) => ({ email: c.email, name: c.name, role: "CC", signingOrder: 2 })),
       ],
       meta: { subject: req.subject.slice(0, 250), message: req.message.slice(0, 5000), distributionMethod: "EMAIL" },
     };

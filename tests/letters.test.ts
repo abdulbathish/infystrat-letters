@@ -110,6 +110,17 @@ describe("making and sending a letter", () => {
     expect(t.letters.get((await t.submit({ dept: "Other", deptCustom: "Sales" })).id)!.reference).toBe("GEN/LTR/2026/01");
   });
 
+  it("sends the signed letter to the addressee and the creator", async () => {
+    const t = await ready();
+    const { id } = await t.submit({ rEmail: "Jane@Example.com" });
+    await t.post(`/letters/${id}/send`, t.ck, {});
+    expect(t.sign.sent[0]!.copies).toEqual([
+      { email: "jane@example.com", name: "Jane Doe" },
+      { email: "maker@infystrat.com", name: "maker@infystrat.com" },
+    ]);
+    expect((await t.submit({ rEmail: "not an email" })).res.status).toBe(400);
+  });
+
   it("refuses a role with no one assigned", async () => {
     const t = await ready();
     const r = await t.submit({}, "CEO");
@@ -138,6 +149,8 @@ describe("making and sending a letter", () => {
     expect(t.sign.sent).toHaveLength(1);
     const sent = t.sign.sent[0]!;
     expect(sent.signer).toEqual({ name: "Ravi Kumar", email: "ravi@infystrat.com" });
+    expect(sent.copies).toEqual([{ email: "maker@infystrat.com", name: "maker@infystrat.com" }]);
+    expect(sent.signerOtp).toBe(true);
     expect(sent.signature.page).toBe(2);
     expect(sent.externalId).toBe(`letters:${id}`);
     const l = t.letters.get(id)!;

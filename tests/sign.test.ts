@@ -12,6 +12,8 @@ const req = {
   date: { ...place, positionY: 33.7, width: 19, height: 2.4 },
   subject: "Please sign",
   message: "Hello",
+  copies: [{ name: "Jane Doe", email: "jane@example.com" }],
+  signerOtp: true,
 };
 
 describe("InfyStrat Sign client", () => {
@@ -28,6 +30,8 @@ describe("InfyStrat Sign client", () => {
     const form = calls[0]!.init.body as FormData;
     const payload = JSON.parse(String(form.get("payload")));
     expect(payload.type).toBe("DOCUMENT");
+    expect(payload.recipients[0].accessAuth).toEqual(["TWO_FACTOR_AUTH"]);
+    expect(payload.recipients[1]).toEqual({ email: "jane@example.com", name: "Jane Doe", role: "CC", signingOrder: 2 });
     expect(payload.externalId).toBe("letters:1");
     expect(payload.recipients[0]).toMatchObject({ email: "ravi@infystrat.com", role: "SIGNER" });
     expect(payload.recipients[0].fields.map((f: { type: string }) => f.type)).toEqual(["SIGNATURE", "DATE"]);

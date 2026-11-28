@@ -15,6 +15,7 @@ export interface LetterDeps {
   locate?: (pdf: Buffer) => Promise<Placement>;
   sign: SignApi | null;
   appUrl: string;
+  signerOtp?: boolean;
 }
 
 /** What a letter row keeps in `content`. */
@@ -83,13 +84,26 @@ export async function createFromStudio(d: LetterDeps, me: Me, input: unknown): P
 
 const inFlight = new Set<number>();
 
-const deptNameOf = (l: LetterRow) => {
+const contentOf = (l: LetterRow): Partial<StoredContent> => {
   try {
-    return (JSON.parse(l.content) as Partial<StoredContent>).deptName || l.department;
+    return JSON.parse(l.content) as Partial<StoredContent>;
   } catch {
-    return l.department;
+    return {};
   }
 };
+
+/** Who gets the signed letter from Sign: the addressee (if an email was given) and the creator. */
+export function copiesOf(l: LetterRow): { name: string; email: string }[] {
+  const letter = contentOf(l).letter;
+  const out: { name: string; email: string }[] = [];
+  const add = (email: string | undefined, name: string) => {
+    const e = (email ?? "").trim().toLowerCase();
+    if (e && e !== l.signer_email.toLowerCase() && !out.some((x) => x.email === e)) out.push({ email: e, name: name || e });
+  };
+  add(letter?.rEmail, letter?.rName ?? "");
+  add(l.creator_email, "");
+  return out;
+}
 
 /** Send a draft through InfyStrat Sign to the signer it was drafted for. */
 export async function sendDraft(d: LetterDeps, me: Me, id: number): Promise<void> {
@@ -109,10 +123,12 @@ export async function sendDraft(d: LetterDeps, me: Me, id: number): Promise<void
       fileName: `InfyStrat-${l.reference.replaceAll("/", "-")}.pdf`,
       pdf,
       signer: { name: l.signer_name, email: l.signer_email },
+      copies: copiesOf(l),
+      signerOtp: d.signerOtp ?? true,
       signature: placement.signature,
       date: placement.date,
       subject: `Please sign: ${l.title} (${l.reference})`,
-      message: `${deptNameOf(l)} has prepared "${l.title}" (${l.reference}) for your signature as ${l.role_title}. It was created by ${me.name || me.email} in InfyStrat Letters.`,
+      message: `${contentOf(l).deptName || l.department} has prepared "${l.title}" (${l.reference}) for your signature as ${l.role_title}. It was created by ${me.name || me.email} in InfyStrat Letters.`,
     });
     d.letters.markSent(id, envelopeId);
     d.repo.audit(me.email, "letter sent", `${l.reference} → ${l.role_code} (${l.signer_email})`);
