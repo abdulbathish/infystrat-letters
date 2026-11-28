@@ -1,3 +1,4 @@
+import type { Directory } from "../directory.js";
 import type { Me } from "../auth.js";
 import type { LetterRepo, LetterRow, Repo } from "../repo.js";
 import type { SignApi } from "../sign/client.js";
@@ -17,6 +18,8 @@ export interface LetterDeps {
   sign: SignApi | null;
   appUrl: string;
   signerOtp?: boolean;
+  /** Microsoft 365 directory search for the people picker. */
+  directory?: Directory | null;
 }
 
 /** What a letter row keeps in `content`. */

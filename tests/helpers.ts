@@ -43,6 +43,10 @@ export function setup(env: Record<string, string> = {}, opts: { noSign?: boolean
       return FIXTURE_PDF;
     },
     renderPreview: async () => [Buffer.from("png page 1"), Buffer.from("png page 2")],
+    directory: {
+      search: async (q) =>
+        "priya sharma".includes(q) ? [{ email: "priya.sharma@infystrat.com", name: "Priya Sharma", note: "Finance" }] : [],
+    },
   });
 
   async function login(email: string): Promise<string | null> {

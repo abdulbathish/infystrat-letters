@@ -38,6 +38,8 @@ const schema = z
     SIGN_WEBHOOK_SECRET: z.string().default(""),
     // "0" turns off the emailed one-time code signers must enter before signing.
     SIGN_SIGNER_OTP: z.enum(["0", "1"]).default("1"),
+    // "0" turns off Microsoft 365 directory search in the people picker (needs Graph User.Read.All, application, admin consent).
+    DIRECTORY_SEARCH: z.enum(["0", "1"]).default("1"),
     /** Chromium used to print letters to PDF. */
     CHROMIUM_PATH: z.string().default("/usr/bin/chromium"),
   })

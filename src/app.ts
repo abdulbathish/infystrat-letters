@@ -11,6 +11,8 @@ import type { LetterDeps } from "./letter/service.js";
 import { letterRoutes } from "./routes/letters.js";
 import { adminRoutes } from "./routes/admin.js";
 import { webhookRoutes } from "./sign/webhook.js";
+import { graphDirectory } from "./directory.js";
+import { entraConfigured } from "./config.js";
 
 export function createApp(cfg: Config, repo: Repo, letters: Omit<LetterDeps, "repo" | "appUrl"> & { letters: LetterRepo }): Hono<Env> {
   const app = new Hono<Env>();
@@ -47,7 +49,13 @@ export function createApp(cfg: Config, repo: Repo, letters: Omit<LetterDeps, "re
   app.route("/", authRoutes(cfg, repo));
   app.route("/admin", adminRoutes(cfg, repo));
 
-  app.route("/", letterRoutes({ ...letters, repo, appUrl: cfg.APP_URL, signerOtp: cfg.SIGN_SIGNER_OTP === "1" }));
+  const directory =
+    letters.directory !== undefined
+      ? letters.directory
+      : entraConfigured(cfg) && cfg.DIRECTORY_SEARCH === "1"
+        ? graphDirectory({ tenantId: cfg.ENTRA_TENANT_ID, clientId: cfg.ENTRA_CLIENT_ID, clientSecret: cfg.ENTRA_CLIENT_SECRET })
+        : null;
+  app.route("/", letterRoutes({ ...letters, repo, appUrl: cfg.APP_URL, signerOtp: cfg.SIGN_SIGNER_OTP === "1", directory }));
 
   app.notFound((c) => c.text("Not found", 404));
   app.onError((err, c) => {

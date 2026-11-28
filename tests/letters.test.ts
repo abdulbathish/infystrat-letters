@@ -153,6 +153,8 @@ describe("making and sending a letter", () => {
     expect(await people("rav")).toEqual([{ email: "ravi@infystrat.com", name: "Ravi Kumar", note: "Chief Technology Officer" }]);
     expect((await people("client")).map((p) => p.email)).toEqual(["client@example.com"]);
     expect(await people("x")).toEqual([]);
+    // People from Microsoft 365 come up too.
+    expect(await people("priya")).toEqual([{ email: "priya.sharma@infystrat.com", name: "Priya Sharma", note: "Finance" }]);
     expect((await t.submit({ copyTo: [{ email: "nope", name: "" }] })).res.status).toBe(400);
   });
 

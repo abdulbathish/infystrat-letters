@@ -34,12 +34,13 @@ export function letterRoutes(d: LetterDeps): Hono<Env> {
     return c.html(d.studio.editorHtml({ nonce: c.get("secureHeadersNonce") ?? "", roles, userName: me.name || me.email }));
   });
 
-  // Suggestions for "Send the signed letter to": people who use Letters, role holders and past recipients.
-  r.get("/studio/people", (c) => {
+  // Suggestions for "Send the signed letter to": the Microsoft 365 directory, role holders, Letters users and past recipients.
+  r.get("/studio/people", async (c) => {
     const me = c.get("me")!;
     if (!me.isCreator) return c.json([], 403);
     const q = (c.req.query("q") ?? "").trim().toLowerCase();
     if (q.length < 2) return c.json([]);
+    const fromDirectory = d.directory ? d.directory.search(q) : Promise.resolve([]);
     const people = new Map<string, { email: string; name: string; note: string }>();
     const add = (email: string | null, name: string, note: string) => {
       if (!email) return;
@@ -51,8 +52,15 @@ export function letterRoutes(d: LetterDeps): Hono<Env> {
     for (const x of d.repo.listRoles()) if (x.active) add(x.holder_email, x.holder_name, x.title);
     for (const u of d.repo.listUsers()) if (u.active) add(u.email, u.name, "InfyStrat Letters");
     for (const p of d.letters.pastCopies()) add(p.email, p.name, "Sent to before");
-    const hits = [...people.values()]
-      .filter((p) => p.email.includes(q) || p.name.toLowerCase().includes(q))
+    const known = [...people.values()].filter((p) => p.email.includes(q) || p.name.toLowerCase().includes(q));
+    for (const p of await fromDirectory) {
+      const had = people.get(p.email);
+      if (!had) {
+        people.set(p.email, p);
+        known.push(p);
+      } else if (!had.name && p.name) had.name = p.name;
+    }
+    const hits = known
       .sort((a, b) => Number(b.name.toLowerCase().startsWith(q) || b.email.startsWith(q)) - Number(a.name.toLowerCase().startsWith(q) || a.email.startsWith(q)))
       .slice(0, 8);
     return c.json(hits);
