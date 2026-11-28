@@ -225,3 +225,15 @@ describe("making and sending a letter", () => {
     expect(res.status).toBe(400);
   });
 });
+
+describe("finding markers in split text", () => {
+  it("finds a marker that the PDF splits into single letters", async () => {
+    const { locateFields: locate } = await import("../src/letter/locate.js");
+    // The real-PDF tests cover whole words; here the text arrives letter by letter, as some Chromium builds produce it.
+    const letters = (s: string, x0: number) => [...s].map((ch, i) => ({ str: ch, transform: [1, 0, 0, 1, x0 + i, 400], height: 6 }));
+    const fake = { numPages: 1, getPage: async () => ({ view: [0, 0, 595, 842], getTextContent: async () => ({ items: [...letters("IX SIGNATURE BOXIX", 50), ...letters("IXDATEBOXIX", 60)] }) }) };
+    const p = await locate(Buffer.from(""), () => ({ promise: Promise.resolve(fake), destroy: async () => undefined }));
+    expect(p.signature.positionX).toBeCloseTo((50 / 595) * 100, 1);
+    expect(p.date.positionX).toBeCloseTo((60 / 595) * 100, 1);
+  });
+});

@@ -56,7 +56,7 @@ const PATCHES: Patch[] = [
 const EXTRA_CSS = `
 [hidden]:not([hidden=until-found i]) { display:none !important; }
 .sig-blank { position:relative; }
-.ix-mk { position:absolute; top:0; left:0; font-size:3px; line-height:1; color:#fff; white-space:nowrap; }
+.ix-mk { position:absolute; top:0; left:0; font-size:6px; line-height:1; color:#fff; white-space:nowrap; }
 .ix-date { position:relative; width:${BOXES.date.w}mm; height:${BOXES.date.h}mm; margin-top:4mm; border-bottom:0.6pt solid var(--ink-soft); }
 .ix-dl { font-size:12px; color:var(--ink-soft); margin-top:2px; }
 `;
