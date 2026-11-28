@@ -1,0 +1,154 @@
+import { createHash, randomBytes } from "node:crypto";
+import type { DB } from "./db.js";
+
+export interface User {
+  email: string;
+  name: string;
+  is_admin: number;
+  is_creator: number;
+  active: number;
+  created_at: string;
+  last_login: string | null;
+}
+
+export interface Role {
+  id: number;
+  code: string;
+  title: string;
+  holder_name: string;
+  holder_email: string;
+  active: number;
+  sort: number;
+  updated_at: string;
+}
+
+export interface Session {
+  email: string;
+  name: string;
+  expires_at: string;
+}
+
+export interface AuditEntry {
+  id: number;
+  at: string;
+  actor: string;
+  action: string;
+  detail: string;
+}
+
+const now = () => new Date().toISOString();
+const hash = (token: string) => createHash("sha256").update(token).digest("hex");
+
+export class Repo {
+  constructor(private db: DB) {}
+
+  // ---- users -------------------------------------------------------------
+
+  listUsers(): User[] {
+    return this.db.prepare("SELECT * FROM users ORDER BY active DESC, is_admin DESC, email").all() as User[];
+  }
+
+  getUser(email: string): User | undefined {
+    return this.db.prepare("SELECT * FROM users WHERE email = ?").get(email.toLowerCase()) as User | undefined;
+  }
+
+  upsertUser(u: { email: string; name: string; is_admin: boolean; is_creator: boolean; active: boolean }): void {
+    this.db
+      .prepare(
+        `INSERT INTO users (email, name, is_admin, is_creator, active) VALUES (@email, @name, @is_admin, @is_creator, @active)
+         ON CONFLICT(email) DO UPDATE SET name = excluded.name, is_admin = excluded.is_admin,
+           is_creator = excluded.is_creator, active = excluded.active`,
+      )
+      .run({
+        email: u.email.toLowerCase(),
+        name: u.name,
+        is_admin: u.is_admin ? 1 : 0,
+        is_creator: u.is_creator ? 1 : 0,
+        active: u.active ? 1 : 0,
+      });
+    if (!u.active) this.deleteSessionsFor(u.email);
+  }
+
+  recordLogin(email: string, name: string): void {
+    this.db
+      .prepare("UPDATE users SET last_login = ?, name = CASE WHEN name = '' THEN ? ELSE name END WHERE email = ?")
+      .run(now(), name, email.toLowerCase());
+  }
+
+  countActiveAdmins(): number {
+    return (this.db.prepare("SELECT count(*) n FROM users WHERE active = 1 AND is_admin = 1").get() as { n: number }).n;
+  }
+
+  // ---- roles -------------------------------------------------------------
+
+  listRoles(): Role[] {
+    return this.db.prepare("SELECT * FROM roles ORDER BY active DESC, sort, code").all() as Role[];
+  }
+
+  getRole(id: number): Role | undefined {
+    return this.db.prepare("SELECT * FROM roles WHERE id = ?").get(id) as Role | undefined;
+  }
+
+  getRoleByCode(code: string): Role | undefined {
+    return this.db.prepare("SELECT * FROM roles WHERE code = ?").get(code.toUpperCase()) as Role | undefined;
+  }
+
+  createRole(r: { code: string; title: string; holder_name: string; holder_email: string }): number {
+    const sort = (this.db.prepare("SELECT coalesce(max(sort), 0) + 10 s FROM roles").get() as { s: number }).s;
+    const res = this.db
+      .prepare("INSERT INTO roles (code, title, holder_name, holder_email, sort) VALUES (?, ?, ?, ?, ?)")
+      .run(r.code.toUpperCase(), r.title, r.holder_name, r.holder_email.toLowerCase(), sort);
+    return Number(res.lastInsertRowid);
+  }
+
+  updateRole(id: number, r: { title: string; holder_name: string; holder_email: string; active: boolean }): void {
+    this.db
+      .prepare("UPDATE roles SET title = ?, holder_name = ?, holder_email = ?, active = ?, updated_at = ? WHERE id = ?")
+      .run(r.title, r.holder_name, r.holder_email.toLowerCase(), r.active ? 1 : 0, now(), id);
+  }
+
+  // ---- sessions ----------------------------------------------------------
+
+  createSession(email: string, name: string, hours: number): string {
+    const token = randomBytes(32).toString("base64url");
+    const expires = new Date(Date.now() + hours * 3600_000).toISOString();
+    this.db
+      .prepare("INSERT INTO sessions (token_hash, email, name, expires_at) VALUES (?, ?, ?, ?)")
+      .run(hash(token), email.toLowerCase(), name, expires);
+    return token;
+  }
+
+  getSession(token: string): Session | undefined {
+    const s = this.db
+      .prepare("SELECT email, name, expires_at FROM sessions WHERE token_hash = ?")
+      .get(hash(token)) as Session | undefined;
+    if (!s) return undefined;
+    if (s.expires_at <= now()) {
+      this.deleteSession(token);
+      return undefined;
+    }
+    return s;
+  }
+
+  deleteSession(token: string): void {
+    this.db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(hash(token));
+  }
+
+  deleteSessionsFor(email: string): void {
+    this.db.prepare("DELETE FROM sessions WHERE email = ?").run(email.toLowerCase());
+  }
+
+  purgeExpiredSessions(): void {
+    this.db.prepare("DELETE FROM sessions WHERE expires_at <= ?").run(now());
+  }
+
+  // ---- audit -------------------------------------------------------------
+
+  audit(actor: string, action: string, detail: string = ""): void {
+    this.db.prepare("INSERT INTO audit (actor, action, detail) VALUES (?, ?, ?)").run(actor, action, detail);
+  }
+
+  recentAudit(limit = 50): AuditEntry[] {
+    return this.db.prepare("SELECT * FROM audit ORDER BY id DESC LIMIT ?").all(limit) as AuditEntry[];
+  }
+}
