@@ -132,7 +132,7 @@ export const HomePage = (p: { me: Me; letters: LetterRow[]; ok?: string | undefi
             <h1>Letters</h1>
             <p class="lead">{p.me.isAdmin ? "Every letter made in InfyStrat Letters." : "Letters you have made."}</p>
           </div>
-          {p.me.isCreator && <a class="btn" href="/letters/new">New letter</a>}
+          {p.me.isCreator && <a class="btn" href="/studio">New letter</a>}
         </div>
         <Msg ok={p.ok} />
         {!p.me.isCreator && <div class="card">You are an admin but not a creator, so you can see letters and manage roles and people, but not make letters. Tick Creator for yourself under People to make them.</div>}
@@ -163,67 +163,6 @@ export const HomePage = (p: { me: Me; letters: LetterRow[]; ok?: string | undefi
     ),
   });
 
-export interface NewLetterValues {
-  [k: string]: string | undefined;
-}
-
-export const NewLetterPage = (p: {
-  me: Me;
-  roles: Role[];
-  departments: readonly { code: string; name: string }[];
-  classifications: string[];
-  values: NewLetterValues;
-  err?: string | undefined;
-}) => {
-  const v = p.values;
-  const ready = p.roles.filter((r) => r.active && r.holder_email);
-  const missing = p.roles.filter((r) => r.active && !r.holder_email);
-  return Layout({
-    me: p.me,
-    tab: "home",
-    title: "New letter",
-    children: (
-      <>
-        <h1>New letter</h1>
-        <p class="lead">Fill this in and press Preview. Nothing is sent until you check the PDF and press Send.</p>
-        <Msg err={p.err} />
-        <form method="post" action="/letters" class="card form">
-          <div class="grid">
-            <label class="field"><span>Who signs</span>
-              <select name="role" required>
-                <option value="">Pick a role</option>
-                {ready.map((r) => <option value={r.code} selected={v.role === r.code}>{r.title} ({r.code}) · {r.holder_name || r.holder_email}</option>)}
-              </select>
-            </label>
-            <label class="field"><span>From department</span>
-              <select name="department" required>
-                {p.departments.map((d) => <option value={d.code} selected={(v.department ?? "HR") === d.code}>{d.name}</option>)}
-              </select>
-            </label>
-            <label class="field"><span>Contact email on the letter</span><input type="email" name="contactEmail" required value={v.contactEmail ?? "business@infystrat.com"} /></label>
-            <label class="field"><span>Classification</span>
-              <select name="classification">
-                {p.classifications.map((c) => <option value={c} selected={(v.classification ?? "Confidential") === c}>{c}</option>)}
-              </select>
-            </label>
-            <label class="field"><span>Date</span><input type="date" name="date" required value={v.date ?? new Date().toISOString().slice(0, 10)} /></label>
-          </div>
-          {missing.length > 0 && <p class="muted">Not listed because no one is assigned yet: {missing.map((r) => r.code).join(", ")}.</p>}
-          <label class="field"><span>Subject</span><input type="text" name="title" required maxlength={90} value={v.title ?? ""} placeholder="Experience letter" /></label>
-          <div class="grid two">
-            <label class="field"><span>To (name)</span><input type="text" name="recipientName" required maxlength={120} value={v.recipientName ?? ""} placeholder="Jane Doe" /></label>
-            <label class="field"><span>Address (optional, one line each)</span><textarea name="recipientLines" rows={3} maxlength={400}>{v.recipientLines ?? ""}</textarea></label>
-          </div>
-          <label class="field"><span>Greeting</span><input type="text" name="greeting" maxlength={120} value={v.greeting ?? "Dear Jane,"} /></label>
-          <label class="field"><span>Letter (leave a blank line between paragraphs)</span><textarea name="body" rows={14} required maxlength={12000}>{v.body ?? ""}</textarea></label>
-          <label class="field"><span>Closing</span><input type="text" name="closing" maxlength={60} value={v.closing ?? "Yours sincerely,"} /></label>
-          <p><button type="submit">Preview</button></p>
-        </form>
-      </>
-    ),
-  });
-};
-
 export const LetterPage = (p: { me: Me; letter: LetterRow; canSend: boolean; ok?: string | undefined; err?: string | undefined }) => {
   const l = p.letter;
   return Layout({
@@ -242,7 +181,7 @@ export const LetterPage = (p: { me: Me; letter: LetterRow; canSend: boolean; ok?
         <Msg ok={p.ok} err={p.err || l.last_error || undefined} />
         {l.status === "draft" && (
           <div class="card actions">
-            <p>Check the PDF below. The signature and date boxes are placed where the lines are. Sending emails <b>{l.signer_email}</b> through InfyStrat Sign.</p>
+            <p>Check the PDF below. It is printed without the draft watermark, and InfyStrat Sign puts the signature above the line and the signing date on the "Date signed" line. Sending emails <b>{l.signer_email}</b> through InfyStrat Sign.</p>
             <div class="row-btns">
               <form method="post" action={`/letters/${l.id}/send`}>
                 <button type="submit" disabled={!p.canSend}>Send for signature</button>

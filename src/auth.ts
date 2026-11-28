@@ -14,7 +14,7 @@ export interface Me {
   isCreator: boolean;
 }
 
-export type Env = { Variables: { me: Me | null } };
+export type Env = { Variables: { me: Me | null; secureHeadersNonce?: string } };
 
 export function emailDomain(email: string): string {
   return email.slice(email.lastIndexOf("@") + 1).toLowerCase();

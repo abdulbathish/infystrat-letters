@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { csrf } from "hono/csrf";
 import { HTTPException } from "hono/http-exception";
-import { secureHeaders } from "hono/secure-headers";
+import { NONCE, secureHeaders } from "hono/secure-headers";
 import type { Env } from "./auth.js";
 import { authRoutes, sessionMiddleware } from "./auth.js";
 import type { Config } from "./config.js";
@@ -28,6 +28,7 @@ export function createApp(cfg: Config, repo: Repo, letters: Omit<LetterDeps, "re
     secureHeaders({
       contentSecurityPolicy: {
         defaultSrc: ["'self'"],
+        scriptSrc: ["'self'", NONCE],
         styleSrc: ["'self'", "'unsafe-inline'"],
         imgSrc: ["'self'", "data:"],
         formAction: ["'self'", "https://login.microsoftonline.com"],

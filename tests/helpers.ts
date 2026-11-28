@@ -3,6 +3,7 @@ import { loadConfig } from "../src/config.js";
 import { openDb } from "../src/db.js";
 import { readFileSync } from "node:fs";
 import { LetterRepo, Repo } from "../src/repo.js";
+import { loadStudio } from "../src/studio/studio.js";
 import type { SendRequest, SignApi } from "../src/sign/client.js";
 
 export const FIXTURE_PDF = readFileSync(new URL("./fixtures/letter-two-pages.pdf", import.meta.url));
@@ -28,6 +29,7 @@ export function setup(env: Record<string, string> = {}, opts: { noSign?: boolean
   const rendered: string[] = [];
   const app = createApp(cfg, repo, {
     letters,
+    studio: loadStudio(),
     sign: opts.noSign ? null : sign,
     renderPdf: async (html) => {
       rendered.push(html);

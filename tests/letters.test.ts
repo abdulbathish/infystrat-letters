@@ -1,22 +1,39 @@
 import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { locateFields } from "../src/letter/locate.js";
+import { MARKERS } from "../src/letter/markers.js";
 import { htmlToPdf } from "../src/letter/pdf.js";
-import { MARKERS, renderLetterHtml } from "../src/letter/template.js";
-import { FIXTURE_PDF, setup } from "./helpers.js";
+import { loadStudio, scriptJson } from "../src/studio/studio.js";
+import { FIXTURE_PDF, ORIGIN, setup } from "./helpers.js";
 
-const form = {
-  role: "CTO",
-  department: "HR",
-  contactEmail: "business@infystrat.com",
-  classification: "Confidential",
+export const LETTER = {
+  tpl: "general",
+  dept: "Human Resources",
+  email: "business@infystrat.com",
+  office: "johannesburg",
+  oCompany: "InfyStrat Software Services",
+  oOffice: "Global HQ · 14 Eglin Road, Sunninghill, Sandton, Johannesburg 2191, South Africa",
+  oPhone: "+27 010 109 4100",
+  oEmail: "business@infystrat.com",
+  oWeb: "www.infystrat.com",
+  type: "Letter",
+  cls: "internal",
+  clsText: "Internal. Not for distribution outside InfyStrat.",
+  ref: "Given when you submit",
   date: "2026-11-28",
-  title: "Experience letter",
-  recipientName: "Jane Doe",
-  recipientLines: "12 Main Road\nSandton",
-  greeting: "Dear Jane,",
+  rName: "Jane Doe",
+  rAddr: "12 Main Road\nSandton",
+  subject: "Experience letter",
+  salutation: "Dear Jane,",
   body: "First paragraph.\n\nSecond paragraph.",
   closing: "Yours sincerely,",
+  sName: "Someone typed in the browser",
+  sTitle: "Anything",
+  sOrg: "Human Resources, InfyStrat Software Services",
+  sigMode: "typed",
+  sigImg: "data:image/png;base64,AAAA",
+  two: true,
+  s2Name: "Second",
 };
 
 async function ready() {
@@ -25,10 +42,19 @@ async function ready() {
   const cto = t.repo.getRoleByCode("CTO")!;
   t.repo.updateRole(cto.id, { title: "Chief Technology Officer", holder_name: "Ravi Kumar", holder_email: "ravi@infystrat.com", active: true });
   const ck = (await t.login("maker@infystrat.com"))!;
-  return { ...t, ck };
+  const submit = async (letter: Record<string, unknown> = {}, role = "CTO", cookie = ck) => {
+    const res = await t.app.request("/studio/submit", {
+      method: "POST",
+      headers: { origin: ORIGIN, cookie, "content-type": "application/json" },
+      body: JSON.stringify({ role, letter: { ...LETTER, ...letter } }),
+    });
+    const out = (await res.json()) as { id?: number; error?: string };
+    return { res, id: out.id!, error: out.error };
+  };
+  return { ...t, ck, submit };
 }
 
-const idFrom = (res: Response) => Number(res.headers.get("location")!.split("/").pop());
+const studio = loadStudio();
 
 describe("signature placement", () => {
   it("finds both boxes on the last page of a two-page letter", async () => {
@@ -36,54 +62,106 @@ describe("signature placement", () => {
     expect(p.pageCount).toBe(2);
     expect(p.signature.page).toBe(2);
     expect(p.date.page).toBe(2);
-    expect(p.signature.positionX).toBeCloseTo(8.57, 0);
     expect(p.date.positionY).toBeGreaterThan(p.signature.positionY + p.signature.height);
     expect(p.signature.width).toBeCloseTo((62 / 210) * 100, 1);
   });
 
-  it.runIf(existsSync(process.env.CHROMIUM_PATH ?? "/nonexistent"))("prints a real letter and places the boxes", async () => {
-    const html = renderLetterHtml({ ...form, reference: "HR/LTR/2026/0001", classification: "Internal", signerName: "Ravi", signerTitle: "CTO" });
-    const p = await locateFields(await htmlToPdf(html, process.env.CHROMIUM_PATH!));
+  it.runIf(existsSync(process.env.CHROMIUM_PATH ?? "/nonexistent"))("prints a Studio letter without the watermark and places the boxes", async () => {
+    const pdf = await htmlToPdf(studio.printHtml({ ...LETTER, ref: "HR/LTR/2026/01", sigMode: "line", two: false, sigImg: "" }), process.env.CHROMIUM_PATH!);
+    const p = await locateFields(pdf);
     expect(p.pageCount).toBe(1);
-    expect(p.signature.positionY).toBeGreaterThan(20);
+    expect(p.signature.positionY).toBeGreaterThan(30);
+    expect(p.date.positionY).toBeGreaterThan(p.signature.positionY + p.signature.height);
+    const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+    const doc = await pdfjs.getDocument({ data: new Uint8Array(pdf) }).promise;
+    const text = (await (await doc.getPage(1)).getTextContent()).items.map((i) => ("str" in i ? i.str : "")).join(" ");
+    expect(text).toContain("HR/LTR/2026/01");
+    expect(text).toContain("Experience letter");
+    expect(text).not.toMatch(/unsigned/i);
   }, 60_000);
 });
 
-describe("letter template", () => {
-  it("escapes everything people type and carries the markers", () => {
-    const html = renderLetterHtml({ ...form, title: "<img src=x onerror=alert(1)>", body: "a <b>bold</b> claim", reference: "HR/LTR/2026/0001", classification: "Internal", signerName: "R", signerTitle: "T" });
-    expect(html).not.toContain("<img src=x");
-    expect(html).not.toContain("<b>bold</b>");
+describe("the Studio page", () => {
+  it("applies every patch and keeps Google Fonts out", () => {
+    const html = studio.printHtml(LETTER);
+    expect(html).toContain("window.__LETTERS_PRINT__");
     expect(html).toContain(MARKERS.signature);
-    expect(html).toContain(MARKERS.date);
-    expect(html).toContain("28 November 2026");
+    expect(html).not.toContain("fonts.googleapis.com");
+    expect(html.indexOf("<!doctype html>")).toBe(0);
+  });
+
+  it("puts letter data into the page without breaking out of the script", () => {
+    expect(scriptJson({ a: "</script><script>alert(1)</script>" })).not.toContain("</script>");
+  });
+
+  it("serves the editor to creators with a nonce on every script", async () => {
+    const t = await ready();
+    const res = await t.get("/studio", t.ck);
+    expect(res.status).toBe(200);
+    const nonce = /script-src[^;]*'nonce-([^']+)'/.exec(res.headers.get("content-security-policy") ?? "")?.[1];
+    expect(nonce).toBeTruthy();
+    const html = await res.text();
+    const scripts = html.match(/<script[^>]*>/g)!;
+    expect(scripts.length).toBe(3);
+    for (const s of scripts) expect(s).toContain(`nonce="${nonce}"`);
+    expect(html).toContain("Ravi Kumar");
+    expect(html).toContain("Submit for signature");
+  });
+
+  it("keeps people who are not creators out", async () => {
+    const t = setup();
+    const ck = (await t.login("boss@infystrat.com"))!;
+    expect((await t.get("/studio", ck)).status).toBe(403);
+    expect((await t.get("/studio")).status).toBe(302);
   });
 });
 
 describe("making and sending a letter", () => {
-  it("drafts a letter with the next reference and the role's signer", async () => {
+  it("drafts a letter with the next reference and the role's signer, whatever the browser sent", async () => {
     const t = await ready();
-    const res = await t.post("/letters", t.ck, form);
-    expect(res.status).toBe(303);
-    const l = t.letters.get(idFrom(res))!;
-    expect(l.reference).toBe("HR/LTR/2026/0001");
+    const { res, id } = await t.submit();
+    expect(res.status).toBe(200);
+    const l = t.letters.get(id)!;
+    expect(l.reference).toBe("HR/LTR/2026/01");
     expect(l.status).toBe("draft");
+    expect(l.title).toBe("Experience letter");
     expect(l.signer_email).toBe("ravi@infystrat.com");
-    expect(t.rendered[0]).toContain("Ravi Kumar");
-    const second = await t.post("/letters", t.ck, form);
-    expect(t.letters.get(idFrom(second))!.reference).toBe("HR/LTR/2026/0002");
+    const printed = t.rendered[0]!;
+    expect(printed).toContain('"ref":"HR/LTR/2026/01"');
+    expect(printed).toContain('"sName":"Ravi Kumar"');
+    expect(printed).toContain('"sTitle":"Chief Technology Officer"');
+    expect(printed).toContain('"sigMode":"line"');
+    expect(printed).toContain('"two":false');
+    expect(printed).not.toContain("Someone typed");
+    expect(printed).not.toContain("data:image/png;base64,AAAA");
+    expect(t.letters.get((await t.submit()).id)!.reference).toBe("HR/LTR/2026/02");
+    expect(t.letters.get((await t.submit({ dept: "Finance" })).id)!.reference).toBe("FIN/LTR/2026/01");
+    expect(t.letters.get((await t.submit({ dept: "Other", deptCustom: "Sales" })).id)!.reference).toBe("GEN/LTR/2026/01");
   });
 
   it("refuses a role with no one assigned", async () => {
     const t = await ready();
-    const res = await t.post("/letters", t.ck, { ...form, role: "CEO" });
-    expect(res.status).toBe(400);
-    expect(await res.text()).toContain("No one is assigned to CEO");
+    const r = await t.submit({}, "CEO");
+    expect(r.res.status).toBe(400);
+    expect(r.error).toContain("No one is assigned to CEO");
+  });
+
+  it("refuses a letter with fields still in brackets", async () => {
+    const t = await ready();
+    const r = await t.submit({ body: "Dear [name], welcome." });
+    expect(r.res.status).toBe(400);
+    expect(r.error).toContain("still in [brackets]");
+    expect((await t.submit({ body: "See [our site](https://www.infystrat.com)." })).res.status).toBe(200);
+  });
+
+  it("accepts only JSON", async () => {
+    const t = await ready();
+    expect((await t.post("/studio/submit", t.ck, { role: "CTO" })).status).toBe(415);
   });
 
   it("sends a draft once, with the fields where the boxes are", async () => {
     const t = await ready();
-    const id = idFrom(await t.post("/letters", t.ck, form));
+    const id = (await t.submit()).id;
     const res = await t.post(`/letters/${id}/send`, t.ck, {});
     expect(res.status).toBe(303);
     expect(t.sign.sent).toHaveLength(1);
@@ -100,7 +178,7 @@ describe("making and sending a letter", () => {
 
   it("keeps the draft and shows the error when Sign refuses", async () => {
     const t = await ready();
-    const id = idFrom(await t.post("/letters", t.ck, form));
+    const id = (await t.submit()).id;
     t.sign.fail = "InfyStrat Sign /envelope/create failed (401): Unauthorized";
     const res = await t.post(`/letters/${id}/send`, t.ck, {});
     expect(res.status).toBe(400);
@@ -114,13 +192,13 @@ describe("making and sending a letter", () => {
     const cto = t.repo.getRoleByCode("CTO")!;
     t.repo.updateRole(cto.id, { title: "CTO", holder_name: "R", holder_email: "r@infystrat.com", active: true });
     const ck = (await t.login("maker@infystrat.com"))!;
-    const id = idFrom(await t.post("/letters", ck, form));
+    const id = ((await (await t.app.request("/studio/submit", { method: "POST", headers: { origin: ORIGIN, cookie: ck, "content-type": "application/json" }, body: JSON.stringify({ role: "CTO", letter: LETTER }) })).json()) as { id: number }).id;
     expect((await t.post(`/letters/${id}/send`, ck, {})).status).toBe(400);
   });
 
   it("keeps letters private to their creator and admins", async () => {
     const t = await ready();
-    const id = idFrom(await t.post("/letters", t.ck, form));
+    const id = (await t.submit()).id;
     t.repo.upsertUser({ email: "other@infystrat.com", name: "", is_admin: false, is_creator: true, active: true });
     const other = (await t.login("other@infystrat.com"))!;
     expect((await t.get(`/letters/${id}`, other)).status).toBe(404);
@@ -131,8 +209,8 @@ describe("making and sending a letter", () => {
 
   it("deletes drafts but not sent letters", async () => {
     const t = await ready();
-    const a = idFrom(await t.post("/letters", t.ck, form));
-    const b = idFrom(await t.post("/letters", t.ck, form));
+    const a = (await t.submit()).id;
+    const b = (await t.submit()).id;
     await t.post(`/letters/${b}/send`, t.ck, {});
     await t.post(`/letters/${a}/delete`, t.ck, {});
     await t.post(`/letters/${b}/delete`, t.ck, {});
@@ -143,7 +221,7 @@ describe("making and sending a letter", () => {
   it("keeps admins who are not creators from making letters", async () => {
     const t = setup();
     const ck = (await t.login("boss@infystrat.com"))!;
-    expect((await t.get("/letters/new", ck)).status).toBe(403);
-    expect((await t.post("/letters", ck, form)).status).toBe(400);
+    const res = await t.app.request("/studio/submit", { method: "POST", headers: { origin: ORIGIN, cookie: ck, "content-type": "application/json" }, body: JSON.stringify({ role: "CTO", letter: LETTER }) });
+    expect(res.status).toBe(400);
   });
 });

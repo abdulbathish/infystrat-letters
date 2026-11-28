@@ -191,7 +191,7 @@ export class LetterRepo {
          ON CONFLICT(department, year) DO UPDATE SET last = last + 1 RETURNING last`,
       )
       .get(department, year) as { last: number };
-    return `${department}/LTR/${year}/${String(row.last).padStart(4, "0")}`;
+    return `${department}/LTR/${year}/${String(row.last).padStart(2, "0")}`;
   }
 
   create(l: {

@@ -1,4 +1,4 @@
-import { BOXES, MARKERS } from "./template.js";
+import { BOXES, MARKERS } from "./markers.js";
 
 const A4_MM = { w: 210, h: 297 };
 

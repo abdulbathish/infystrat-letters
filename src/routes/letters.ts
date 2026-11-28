@@ -1,16 +1,12 @@
 import { Hono } from "hono";
 import type { Env } from "../auth.js";
 import { requireUser } from "../auth.js";
-import { CLASSIFICATIONS, DEPARTMENTS } from "../letter/departments.js";
-import { canSee, createDraft, type LetterDeps, sendDraft, UserError } from "../letter/service.js";
-import { HomePage, LetterPage, NewLetterPage } from "../views/pages.js";
+import { canSee, createFromStudio, type LetterDeps, sendDraft, UserError } from "../letter/service.js";
+import { HomePage, LetterPage } from "../views/pages.js";
 
 export function letterRoutes(d: LetterDeps): Hono<Env> {
   const r = new Hono<Env>();
   r.use("*", requireUser);
-
-  const newPage = (me: Env["Variables"]["me"], values: Record<string, string | undefined>, err?: string) =>
-    NewLetterPage({ me: me!, roles: d.repo.listRoles(), departments: DEPARTMENTS, classifications: Object.keys(CLASSIFICATIONS), values, err });
 
   const load = (me: NonNullable<Env["Variables"]["me"]>, raw: string) => {
     const l = d.letters.get(Number(raw));
@@ -23,20 +19,30 @@ export function letterRoutes(d: LetterDeps): Hono<Env> {
     return c.html(HomePage({ me, letters, ok: c.req.query("m") === "deleted" ? "Draft deleted." : undefined }));
   });
 
-  r.get("/letters/new", (c) => {
+  r.get("/letters/new", (c) => c.redirect("/studio", 302));
+
+  // The Letter Studio, as the letter editor.
+  r.get("/studio", (c) => {
     const me = c.get("me")!;
     if (!me.isCreator) return c.text("Only creators can make letters.", 403);
-    return c.html(newPage(me, { role: c.req.query("role") }));
+    const roles = d.repo
+      .listRoles()
+      .filter((x) => x.active)
+      .map((x) => ({ code: x.code, title: x.title, holderName: x.holder_email ? x.holder_name || x.holder_email : "" }));
+    c.header("cache-control", "no-store");
+    return c.html(d.studio.editorHtml({ nonce: c.get("secureHeadersNonce") ?? "", roles, userName: me.name || me.email }));
   });
 
-  r.post("/letters", async (c) => {
+  r.post("/studio/submit", async (c) => {
     const me = c.get("me")!;
-    const form = (await c.req.parseBody()) as Record<string, string>;
+    // JSON only: a cross-site page cannot send this without a CORS preflight, which we never allow.
+    if (!(c.req.header("content-type") ?? "").startsWith("application/json")) return c.json({ error: "Send the letter as JSON." }, 415);
+    const body = await c.req.json().catch(() => null);
     try {
-      const id = await createDraft(d, me, form);
-      return c.redirect(`/letters/${id}`, 303);
+      const id = await createFromStudio(d, me, body);
+      return c.json({ id });
     } catch (e) {
-      if (e instanceof UserError) return c.html(newPage(me, form, e.message), 400);
+      if (e instanceof UserError) return c.json({ error: e.message }, 400);
       throw e;
     }
   });

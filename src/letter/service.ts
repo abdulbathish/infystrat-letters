@@ -1,89 +1,95 @@
-import { z } from "zod";
 import type { Me } from "../auth.js";
 import type { LetterRepo, LetterRow, Repo } from "../repo.js";
 import type { SignApi } from "../sign/client.js";
-import { CLASSIFICATIONS, DEPARTMENTS, departmentName } from "./departments.js";
+import { deptOf, openFields, submission, type StudioLetter } from "../studio/letter.js";
+import type { Studio } from "../studio/studio.js";
 import { locateFields, type Placement } from "./locate.js";
-import { type LetterContent, renderLetterHtml } from "./template.js";
-
-const deptCodes = DEPARTMENTS.map((d) => d.code) as [string, ...string[]];
-
-export const letterForm = z.object({
-  department: z.enum(deptCodes, { message: "Pick a department" }),
-  contactEmail: z.string().trim().toLowerCase().pipe(z.email("Enter a valid contact email").max(120)),
-  classification: z.enum(Object.keys(CLASSIFICATIONS) as [keyof typeof CLASSIFICATIONS, ...(keyof typeof CLASSIFICATIONS)[]]),
-  date: z.iso.date("Enter a valid date"),
-  role: z.string().trim().min(1, "Pick who signs"),
-  title: z.string().trim().min(1, "Add a subject").max(90, "Keep the subject under 90 characters"),
-  recipientName: z.string().trim().min(1, "Add who the letter is to").max(120),
-  recipientLines: z.string().max(400).default(""),
-  greeting: z.string().trim().max(120).default(""),
-  body: z.string().trim().min(1, "Write the letter").max(12000, "The letter is too long"),
-  closing: z.string().trim().max(60).default("Yours sincerely,"),
-});
-
-export type LetterForm = z.infer<typeof letterForm>;
 
 export class UserError extends Error {}
 
 export interface LetterDeps {
   repo: Repo;
   letters: LetterRepo;
+  studio: Studio;
   renderPdf: (html: string) => Promise<Buffer>;
   locate?: (pdf: Buffer) => Promise<Placement>;
   sign: SignApi | null;
   appUrl: string;
 }
 
+/** What a letter row keeps in `content`. */
+export interface StoredContent {
+  source: "studio";
+  deptName: string;
+  letter: StudioLetter;
+}
+
 export const canSee = (me: Me, l: LetterRow) => me.isAdmin || l.creator_email === me.email;
 
-/** Check the form, print the letter and keep it as a draft. Returns the new letter's id. */
-export async function createDraft(d: LetterDeps, me: Me, input: Record<string, unknown>): Promise<number> {
+const today = () => new Date().toISOString().slice(0, 10);
+
+/**
+ * Take a letter submitted from the Studio, check it, give it the next reference, put in the role's signer,
+ * print it on the server without the watermark and keep it as a draft. Returns the new letter's id.
+ */
+export async function createFromStudio(d: LetterDeps, me: Me, input: unknown): Promise<number> {
   if (!me.isCreator) throw new UserError("Only creators can make letters.");
-  const p = letterForm.safeParse(input);
-  if (!p.success) throw new UserError(p.error.issues[0]?.message ?? "Check the form");
-  const f = p.data;
-  const role = d.repo.getRoleByCode(f.role);
+  const p = submission.safeParse(input);
+  if (!p.success) throw new UserError(p.error.issues[0]?.message ?? "The letter could not be read.");
+  const { role: code, letter: l } = p.data;
+  const role = d.repo.getRoleByCode(code);
   if (!role || !role.active) throw new UserError("That role is not in use.");
   if (!role.holder_email) throw new UserError(`No one is assigned to ${role.code} yet. An admin can set it under Roles.`);
 
-  const year = Number(f.date.slice(0, 4));
-  const reference = d.letters.nextReference(f.department, year);
-  const content: LetterContent = {
-    reference,
-    department: f.department,
-    contactEmail: f.contactEmail,
-    classification: f.classification,
-    date: f.date,
-    title: f.title,
-    recipientName: f.recipientName,
-    recipientLines: f.recipientLines,
-    greeting: f.greeting,
-    body: f.body,
-    closing: f.closing,
-    signerName: role.holder_name || role.holder_email,
-    signerTitle: role.title,
+  const open = openFields(l);
+  if (open) throw new UserError(`${open} field${open > 1 ? "s are" : " is"} still in [brackets]. Fill ${open > 1 ? "them" : "it"} in first.`);
+  const subject = l.subject.trim();
+  if (!subject) throw new UserError("Add a subject.");
+  if (!l.body.trim()) throw new UserError("Write the letter.");
+
+  const dept = deptOf(l);
+  const date = l.date || today();
+  const reference = d.letters.nextReference(dept.code, Number(date.slice(0, 4)));
+  // The server owns the reference and the signer. A single hand-signed signatory, signed in Sign.
+  const letter: StudioLetter = {
+    ...l,
+    date,
+    ref: reference,
+    sName: role.holder_name || role.holder_email,
+    sTitle: role.title,
+    sContact: "",
   };
-  const pdf = await d.renderPdf(renderLetterHtml(content));
+  const printed = { ...letter, sigMode: "line", sigImg: "", two: false, s2Name: "", s2Title: "", s2Org: "" };
+
+  const pdf = await d.renderPdf(d.studio.printHtml(printed));
   const placement = await (d.locate ?? locateFields)(pdf);
+  const content: StoredContent = { source: "studio", deptName: dept.name, letter };
   const id = d.letters.create({
     reference,
-    department: f.department,
-    title: f.title,
-    content: { ...f, role: role.code },
+    department: dept.code,
+    title: subject,
+    content,
     role_code: role.code,
     role_title: role.title,
-    signer_name: content.signerName,
+    signer_name: letter.sName,
     signer_email: role.holder_email,
     creator_email: me.email,
     pdf,
     placement,
   });
-  d.repo.audit(me.email, "letter drafted", `${reference}: ${f.title} → ${role.code}`);
+  d.repo.audit(me.email, "letter drafted", `${reference}: ${subject} → ${role.code}`);
   return id;
 }
 
 const inFlight = new Set<number>();
+
+const deptNameOf = (l: LetterRow) => {
+  try {
+    return (JSON.parse(l.content) as Partial<StoredContent>).deptName || l.department;
+  } catch {
+    return l.department;
+  }
+};
 
 /** Send a draft through InfyStrat Sign to the signer it was drafted for. */
 export async function sendDraft(d: LetterDeps, me: Me, id: number): Promise<void> {
@@ -106,7 +112,7 @@ export async function sendDraft(d: LetterDeps, me: Me, id: number): Promise<void
       signature: placement.signature,
       date: placement.date,
       subject: `Please sign: ${l.title} (${l.reference})`,
-      message: `${departmentName(l.department)} has prepared "${l.title}" (${l.reference}) for your signature as ${l.role_title}. It was created by ${me.name || me.email} in InfyStrat Letters.`,
+      message: `${deptNameOf(l)} has prepared "${l.title}" (${l.reference}) for your signature as ${l.role_title}. It was created by ${me.name || me.email} in InfyStrat Letters.`,
     });
     d.letters.markSent(id, envelopeId);
     d.repo.audit(me.email, "letter sent", `${l.reference} → ${l.role_code} (${l.signer_email})`);

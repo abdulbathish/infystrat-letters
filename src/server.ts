@@ -3,6 +3,7 @@ import { createApp } from "./app.js";
 import { entraConfigured, loadConfig } from "./config.js";
 import { openDb } from "./db.js";
 import { LetterRepo, Repo } from "./repo.js";
+import { loadStudio } from "./studio/studio.js";
 import { htmlToPdf } from "./letter/pdf.js";
 import { SignClient } from "./sign/client.js";
 
@@ -12,6 +13,7 @@ const repo = new Repo(db);
 const sign = cfg.SIGN_API_TOKEN ? new SignClient(cfg.SIGN_URL, cfg.SIGN_API_TOKEN) : null;
 const app = createApp(cfg, repo, {
   letters: new LetterRepo(db),
+  studio: loadStudio(),
   renderPdf: (html) => htmlToPdf(html, cfg.CHROMIUM_PATH),
   sign,
 });
