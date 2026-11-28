@@ -68,30 +68,43 @@ const Msg = (p: { ok?: string | undefined; err?: string | undefined }) => (
   </>
 );
 
+const MicrosoftMark = () => (
+  <svg width="18" height="18" viewBox="0 0 21 21" aria-hidden="true">
+    <rect x="1" y="1" width="9" height="9" fill="#F25022" />
+    <rect x="11" y="1" width="9" height="9" fill="#7FBA00" />
+    <rect x="1" y="11" width="9" height="9" fill="#00A4EF" />
+    <rect x="11" y="11" width="9" height="9" fill="#FFB900" />
+  </svg>
+);
+
+/** Sign-in in the Letter Studio's look: the Studio's navy bar and strip, its desk, and a letter on the letterhead. */
 export const SignInPage = (p: { error?: string | undefined; microsoft: boolean; devLogin: boolean }) =>
   Shell({
     title: "Sign in",
-    bodyClass: "auth",
+    bodyClass: "si",
     children: (
-      <div class="auth-wrap">
-        <div class="panel">
-          <img src="/brand/logo-white.svg" alt="InfyStrat" />
-          <p>Write, sign and send company letters.</p>
-        </div>
-        <div class="auth-main">
-          <div class="auth-card">
-            <span class="rule" />
-            <h1>Sign in to Letters</h1>
-            <p class="lead">Use your InfyStrat Microsoft 365 account.</p>
-            <hr />
+      <>
+        <header class="si-bar">
+          <img src="/brand/logo-on-navy.png" alt="InfyStrat" />
+          <span>Letters</span>
+        </header>
+        <main class="si-desk">
+          <section class="si-card" aria-labelledby="si-title">
+            <p class="si-kicker">InfyStrat Letters</p>
+            <h1 id="si-title">Sign in to write and send letters</h1>
+            <p class="si-lead">Company letters on the InfyStrat letterhead, signed through InfyStrat Sign.</p>
             <Msg err={p.error} />
             {p.microsoft ? (
-              <a class="btn" href="/auth/login">Sign in with Microsoft</a>
+              <a class="si-ms" href="/auth/login">
+                <MicrosoftMark />
+                Sign in with Microsoft
+              </a>
             ) : (
               <p class="muted">Microsoft sign-in is not set up on this server yet.</p>
             )}
+            <p class="si-note">Use your InfyStrat Microsoft 365 account. Only people an admin has added can sign in.</p>
             {p.devLogin && (
-              <form method="post" action="/auth/dev-login" class="form" style="margin-top:22px">
+              <form method="post" action="/auth/dev-login" class="form si-dev">
                 <label class="field">
                   <span>Local testing: sign in as</span>
                   <input type="email" name="email" required placeholder="name@infystrat.com" />
@@ -99,9 +112,43 @@ export const SignInPage = (p: { error?: string | undefined; microsoft: boolean; 
                 <button type="submit">Dev sign-in</button>
               </form>
             )}
+            <ol class="si-steps">
+              <li><span><b>Write</b> in the Letter Studio, on the letterhead.</span></li>
+              <li><span><b>Sign</b> in InfyStrat Sign, with a code sent to the signer.</span></li>
+              <li><span><b>Send</b> the signed PDF to the people you choose.</span></li>
+            </ol>
+          </section>
+          <div class="si-sheet" aria-hidden="true">
+            <div class="si-lh">
+              <img src="/brand/logo-on-navy.png" alt="" />
+              <div>
+                <b>Human Resources</b>
+                <span>InfyStrat Software Services</span>
+              </div>
+            </div>
+            <div class="si-strip" />
+            <div class="si-body">
+              <p class="si-label">Employment confirmation <span>Confidential</span></p>
+              <div class="si-memo">
+                <div><span>Date</span><b>28 November 2026</b></div>
+                <div><span>Reference</span><b>HR/LTR/2026/01</b></div>
+              </div>
+              <h2>Confirmation of employment</h2>
+              <i class="ln w92" /><i class="ln w86" /><i class="ln w60" />
+              <i class="ln w95 gap" /><i class="ln w88" /><i class="ln w72" />
+              <p class="si-close">Yours sincerely,</p>
+              <svg class="si-sig" viewBox="0 0 160 44"><path d="M6 32c10-14 18-24 24-22 6 2-8 26-2 26s14-20 22-20-4 18 4 18 12-14 20-14 2 10 10 10 16-8 26-12 18-4 30-6" fill="none" stroke="#1B2F6B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              <i class="si-line" />
+              <p class="si-who">Chief Technology Officer</p>
+            </div>
+            <div class="si-foot">
+              <img src="/brand/lotus.png" alt="" />
+              <i class="ln w40" />
+            </div>
+            <div class="si-strip" />
           </div>
-        </div>
-      </div>
+        </main>
+      </>
     ),
   });
 
@@ -163,7 +210,7 @@ export const HomePage = (p: { me: Me; letters: LetterRow[]; ok?: string | undefi
     ),
   });
 
-export const LetterPage = (p: { me: Me; letter: LetterRow; pages: number; canSend: boolean; copies: { email: string }[]; signerOtp: boolean; ok?: string | undefined; err?: string | undefined }) => {
+export const LetterPage = (p: { me: Me; letter: LetterRow; pages: number; canSend: boolean; copies: { email: string; name: string }[]; signerOtp: boolean; ok?: string | undefined; err?: string | undefined }) => {
   const l = p.letter;
   return Layout({
     me: p.me,
@@ -213,7 +260,7 @@ export const LetterPage = (p: { me: Me; letter: LetterRow; pages: number; canSen
         <dl class="facts card">
           <div><dt>Created by</dt><dd>{l.creator_email}, {when(l.created_at)}</dd></div>
           <div><dt>Signer</dt><dd>{l.signer_name} · {l.signer_email}{p.signerOtp ? ", with a one-time code sent to that email" : ""}</dd></div>
-          <div><dt>Signed copy to</dt><dd>{p.copies.length ? p.copies.map((c) => c.email).join(", ") : "No one"}</dd></div>
+          <div><dt>Signed copy to</dt><dd>{p.copies.length ? p.copies.map((c) => (c.name && c.name !== c.email ? `${c.name} <${c.email}>` : c.email)).join(", ") : "No one"}</dd></div>
           {l.envelope_id && <div><dt>InfyStrat Sign</dt><dd>Envelope {l.envelope_id}</dd></div>}
         </dl>
         {l.has_signed_pdf ? (

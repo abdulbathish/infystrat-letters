@@ -34,6 +34,30 @@ export function letterRoutes(d: LetterDeps): Hono<Env> {
     return c.html(d.studio.editorHtml({ nonce: c.get("secureHeadersNonce") ?? "", roles, userName: me.name || me.email }));
   });
 
+  // Suggestions for "Send the signed letter to": people who use Letters, role holders and past recipients.
+  r.get("/studio/people", (c) => {
+    const me = c.get("me")!;
+    if (!me.isCreator) return c.json([], 403);
+    const q = (c.req.query("q") ?? "").trim().toLowerCase();
+    if (q.length < 2) return c.json([]);
+    const people = new Map<string, { email: string; name: string; note: string }>();
+    const add = (email: string | null, name: string, note: string) => {
+      if (!email) return;
+      const e = email.toLowerCase();
+      const had = people.get(e);
+      if (!had) people.set(e, { email: e, name, note });
+      else if (!had.name && name) had.name = name;
+    };
+    for (const x of d.repo.listRoles()) if (x.active) add(x.holder_email, x.holder_name, x.title);
+    for (const u of d.repo.listUsers()) if (u.active) add(u.email, u.name, "InfyStrat Letters");
+    for (const p of d.letters.pastCopies()) add(p.email, p.name, "Sent to before");
+    const hits = [...people.values()]
+      .filter((p) => p.email.includes(q) || p.name.toLowerCase().includes(q))
+      .sort((a, b) => Number(b.name.toLowerCase().startsWith(q) || b.email.startsWith(q)) - Number(a.name.toLowerCase().startsWith(q) || a.email.startsWith(q)))
+      .slice(0, 8);
+    return c.json(hits);
+  });
+
   r.post("/studio/submit", async (c) => {
     const me = c.get("me")!;
     // JSON only: a cross-site page cannot send this without a CORS preflight, which we never allow.

@@ -140,6 +140,22 @@ describe("making and sending a letter", () => {
     expect((await t.get(`/letters/${id}/page/3`, t.ck)).status).toBe(404);
   });
 
+  it("sends the signed letter to everyone picked, and suggests people as you type", async () => {
+    const t = await ready();
+    const { id } = await t.submit({ copyTo: [{ email: "Ravi@infystrat.com", name: "Ravi Kumar" }, { email: "client@example.com", name: "" }] });
+    await t.post(`/letters/${id}/send`, t.ck, {});
+    // The signer is not copied twice; the creator always gets a copy.
+    expect(t.sign.sent[0]!.copies).toEqual([
+      { email: "client@example.com", name: "client@example.com" },
+      { email: "maker@infystrat.com", name: "maker@infystrat.com" },
+    ]);
+    const people = async (q: string) => (await (await t.get(`/studio/people?q=${encodeURIComponent(q)}`, t.ck)).json()) as { email: string; name: string; note: string }[];
+    expect(await people("rav")).toEqual([{ email: "ravi@infystrat.com", name: "Ravi Kumar", note: "Chief Technology Officer" }]);
+    expect((await people("client")).map((p) => p.email)).toEqual(["client@example.com"]);
+    expect(await people("x")).toEqual([]);
+    expect((await t.submit({ copyTo: [{ email: "nope", name: "" }] })).res.status).toBe(400);
+  });
+
   it("refuses a role with no one assigned", async () => {
     const t = await ready();
     const r = await t.submit({}, "CEO");

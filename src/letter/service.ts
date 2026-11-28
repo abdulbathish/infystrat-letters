@@ -114,6 +114,7 @@ export function copiesOf(l: LetterRow): { name: string; email: string }[] {
     const e = (email ?? "").trim().toLowerCase();
     if (e && e !== l.signer_email.toLowerCase() && !out.some((x) => x.email === e)) out.push({ email: e, name: name || e });
   };
+  for (const c of letter?.copyTo ?? []) add(c.email, c.name);
   add(letter?.rEmail, letter?.rName ?? "");
   add(l.creator_email, "");
   return out;

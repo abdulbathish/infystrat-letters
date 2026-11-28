@@ -301,6 +301,22 @@ export class LetterRepo {
     return (this.db.prepare("SELECT png FROM letter_previews WHERE letter_id = ? AND page = ?").get(id, page) as { png: Buffer } | undefined)?.png;
   }
 
+  /** People seen in recent letters' "send the signed letter to" lists. */
+  pastCopies(limit = 300): { email: string; name: string }[] {
+    const rows = this.db.prepare("SELECT content FROM letters ORDER BY id DESC LIMIT ?").all(limit) as { content: string }[];
+    const out = new Map<string, string>();
+    for (const r of rows) {
+      try {
+        const l = (JSON.parse(r.content) as { letter?: { copyTo?: { email: string; name?: string }[]; rEmail?: string; rName?: string } }).letter;
+        for (const c of l?.copyTo ?? []) if (!out.has(c.email)) out.set(c.email, c.name ?? "");
+        if (l?.rEmail && !out.has(l.rEmail)) out.set(l.rEmail, l.rName ?? "");
+      } catch {
+        /* older rows */
+      }
+    }
+    return [...out].map(([email, name]) => ({ email, name }));
+  }
+
   /** Only drafts can be deleted; sent letters are kept as records. */
   deleteDraft(id: number): boolean {
     return this.db.prepare("DELETE FROM letters WHERE id = ? AND status = 'draft'").run(id).changes > 0;

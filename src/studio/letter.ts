@@ -34,6 +34,11 @@ export const studioLetter = z.object({
   yourRef: s(120),
   rName: s(200),
   rEmail: z.union([z.literal(""), z.string().trim().toLowerCase().pipe(z.email("Enter a valid recipient email").max(200))]).default(""),
+  /** People who get the signed letter from Sign, picked in the Studio. */
+  copyTo: z
+    .array(z.object({ email: z.string().trim().toLowerCase().pipe(z.email("Check the email addresses under Send the signed letter to").max(200)), name: z.string().trim().max(200).default("") }))
+    .max(10, "Send the signed letter to at most 10 people")
+    .default([]),
   rTitle: s(200),
   rOrg: s(200),
   rAddr: s(600),
