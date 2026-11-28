@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import type { Env } from "../auth.js";
 import { requireUser } from "../auth.js";
-import { canSee, copiesOf, createFromStudio, type LetterDeps, sendDraft, UserError } from "../letter/service.js";
+import { canSee, copiesOf, createFromStudio, ensurePreviews, type LetterDeps, sendDraft, UserError } from "../letter/service.js";
 import { fetchSignedPdf } from "../sign/webhook.js";
 import { HomePage, LetterPage } from "../views/pages.js";
 
@@ -48,24 +48,22 @@ export function letterRoutes(d: LetterDeps): Hono<Env> {
     }
   });
 
-  r.get("/letters/:id{[0-9]+}", (c) => {
+  r.get("/letters/:id{[0-9]+}", async (c) => {
     const me = c.get("me")!;
     const l = load(me, c.req.param("id"));
     if (!l) return c.notFound();
+    const pages = await ensurePreviews(d, l).catch(() => 0);
     const ok = c.req.query("m") === "sent" ? "Sent. The signer has been emailed a link to sign." : undefined;
-    return c.html(LetterPage({ me, letter: l, canSend: Boolean(d.sign), copies: copiesOf(l), signerOtp: d.signerOtp ?? true, ok }));
+    return c.html(LetterPage({ me, letter: l, pages, canSend: Boolean(d.sign), copies: copiesOf(l), signerOtp: d.signerOtp ?? true, ok }));
   });
 
-  r.get("/letters/:id{[0-9]+}/pdf", (c) => {
+  // The letter page shows watermarked page images. The clean unsigned PDF is never served: it only goes to Sign.
+  r.get("/letters/:id{[0-9]+}/page/:n{[0-9]+}", (c) => {
     const me = c.get("me")!;
     const l = load(me, c.req.param("id"));
-    const pdf = l && d.letters.pdf(l.id);
-    if (!l || !pdf) return c.notFound();
-    return c.body(new Uint8Array(pdf), 200, {
-      "content-type": "application/pdf",
-      "content-disposition": `inline; filename="InfyStrat-${l.reference.replaceAll("/", "-")}.pdf"`,
-      "cache-control": "private, no-store",
-    });
+    const png = l && d.letters.preview(l.id, Number(c.req.param("n")));
+    if (!png) return c.notFound();
+    return c.body(new Uint8Array(png), 200, { "content-type": "image/png", "cache-control": "private, max-age=3600" });
   });
 
   r.get("/letters/:id{[0-9]+}/signed", async (c) => {
@@ -91,7 +89,7 @@ export function letterRoutes(d: LetterDeps): Hono<Env> {
       return c.redirect(`/letters/${l.id}?m=sent`, 303);
     } catch (e) {
       if (!(e instanceof UserError)) throw e;
-      return c.html(LetterPage({ me, letter: d.letters.get(l.id)!, canSend: Boolean(d.sign), copies: copiesOf(l), signerOtp: d.signerOtp ?? true, err: e.message }), 400);
+      return c.html(LetterPage({ me, letter: d.letters.get(l.id)!, pages: d.letters.previewCount(l.id), canSend: Boolean(d.sign), copies: copiesOf(l), signerOtp: d.signerOtp ?? true, err: e.message }), 400);
     }
   });
 

@@ -42,6 +42,7 @@ export function setup(env: Record<string, string> = {}, opts: { noSign?: boolean
       rendered.push(html);
       return FIXTURE_PDF;
     },
+    renderPreview: async () => [Buffer.from("png page 1"), Buffer.from("png page 2")],
   });
 
   async function login(email: string): Promise<string | null> {

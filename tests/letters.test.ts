@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { locateFields } from "../src/letter/locate.js";
 import { MARKERS } from "../src/letter/markers.js";
-import { htmlToPdf } from "../src/letter/pdf.js";
+import { htmlToPagePngs, htmlToPdf } from "../src/letter/pdf.js";
 import { loadStudio, scriptJson } from "../src/studio/studio.js";
 import { FIXTURE_PDF, LETTER, ORIGIN, setup } from "./helpers.js";
 
@@ -49,6 +49,13 @@ describe("signature placement", () => {
     expect(text).toContain("HR/LTR/2026/01");
     expect(text).toContain("Experience letter");
     expect(text).not.toMatch(/unsigned/i);
+  }, 60_000);
+
+  it.runIf(existsSync(process.env.CHROMIUM_PATH ?? "/nonexistent"))("makes watermarked page images for the preview", async () => {
+    const pngs = await htmlToPagePngs(studio.previewHtml({ ...LETTER, ref: "HR/LTR/2026/01", sigMode: "line", two: false, sigImg: "" }), process.env.CHROMIUM_PATH!);
+    expect(pngs).toHaveLength(1);
+    expect(pngs[0]!.subarray(1, 4).toString()).toBe("PNG");
+    expect(studio.previewHtml(LETTER)).toContain("__LETTERS_PREVIEW__=true");
   }, 60_000);
 });
 
@@ -121,6 +128,18 @@ describe("making and sending a letter", () => {
     expect((await t.submit({ rEmail: "not an email" })).res.status).toBe(400);
   });
 
+  it("shows watermarked page images and never serves the unsigned PDF", async () => {
+    const t = await ready();
+    const { id } = await t.submit();
+    const page = await (await t.get(`/letters/${id}`, t.ck)).text();
+    expect(page).toContain(`/letters/${id}/page/1`);
+    expect(page).toContain(`/letters/${id}/page/2`);
+    expect(page).not.toContain(`/letters/${id}/pdf`);
+    expect(await (await t.get(`/letters/${id}/page/2`, t.ck)).text()).toBe("png page 2");
+    expect((await t.get(`/letters/${id}/pdf`, t.ck)).status).toBe(404);
+    expect((await t.get(`/letters/${id}/page/3`, t.ck)).status).toBe(404);
+  });
+
   it("refuses a role with no one assigned", async () => {
     const t = await ready();
     const r = await t.submit({}, "CEO");
@@ -186,9 +205,9 @@ describe("making and sending a letter", () => {
     t.repo.upsertUser({ email: "other@infystrat.com", name: "", is_admin: false, is_creator: true, active: true });
     const other = (await t.login("other@infystrat.com"))!;
     expect((await t.get(`/letters/${id}`, other)).status).toBe(404);
-    expect((await t.get(`/letters/${id}/pdf`, other)).status).toBe(404);
+    expect((await t.get(`/letters/${id}/page/1`, other)).status).toBe(404);
     const boss = (await t.login("boss@infystrat.com"))!;
-    expect((await t.get(`/letters/${id}/pdf`, boss)).headers.get("content-type")).toBe("application/pdf");
+    expect((await t.get(`/letters/${id}/page/1`, boss)).headers.get("content-type")).toBe("image/png");
   });
 
   it("deletes drafts but not sent letters", async () => {

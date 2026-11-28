@@ -163,7 +163,7 @@ export const HomePage = (p: { me: Me; letters: LetterRow[]; ok?: string | undefi
     ),
   });
 
-export const LetterPage = (p: { me: Me; letter: LetterRow; canSend: boolean; copies: { email: string }[]; signerOtp: boolean; ok?: string | undefined; err?: string | undefined }) => {
+export const LetterPage = (p: { me: Me; letter: LetterRow; pages: number; canSend: boolean; copies: { email: string }[]; signerOtp: boolean; ok?: string | undefined; err?: string | undefined }) => {
   const l = p.letter;
   return Layout({
     me: p.me,
@@ -181,7 +181,7 @@ export const LetterPage = (p: { me: Me; letter: LetterRow; canSend: boolean; cop
         <Msg ok={p.ok} err={p.err || (l.status === "draft" || l.status === "completed" ? l.last_error : "") || undefined} />
         {l.status === "draft" && (
           <div class="card actions">
-            <p>Check the PDF below. It is printed without the draft watermark, and InfyStrat Sign puts the signature above the line and the signing date on the "Date signed" line. Sending emails <b>{l.signer_email}</b> through InfyStrat Sign.</p>
+            <p>Check the letter below. InfyStrat Sign puts the signature above the line and the signing date on the "Date signed" line. Sending emails <b>{l.signer_email}</b> through InfyStrat Sign.</p>
             <div class="row-btns">
               <form method="post" action={`/letters/${l.id}/send`}>
                 <button type="submit" disabled={!p.canSend}>Send for signature</button>
@@ -216,8 +216,19 @@ export const LetterPage = (p: { me: Me; letter: LetterRow; canSend: boolean; cop
           <div><dt>Signed copy to</dt><dd>{p.copies.length ? p.copies.map((c) => c.email).join(", ") : "No one"}</dd></div>
           {l.envelope_id && <div><dt>InfyStrat Sign</dt><dd>Envelope {l.envelope_id}</dd></div>}
         </dl>
-        <iframe class="pdf" src={l.has_signed_pdf ? `/letters/${l.id}/signed` : `/letters/${l.id}/pdf`} title={`PDF of ${l.reference}`}></iframe>
-        <p class="muted"><a href={`/letters/${l.id}/pdf`} target="_blank" rel="noopener">Open the PDF in a new tab</a></p>
+        {l.has_signed_pdf ? (
+          <iframe class="pdf" src={`/letters/${l.id}/signed`} title={`Signed PDF of ${l.reference}`}></iframe>
+        ) : (
+          <>
+            <p class="muted">Preview. The PDF without the "Unsigned draft" marks goes only to InfyStrat Sign; the signed PDF can be downloaded here once it is signed.</p>
+            <div class="previews">
+              {Array.from({ length: p.pages }, (_, i) => (
+                <img src={`/letters/${l.id}/page/${i + 1}`} alt={`Page ${i + 1} of ${p.pages}`} loading="lazy" width="1191" height="1684" />
+              ))}
+              {p.pages === 0 && <p class="muted">The preview could not be made. Reload the page to try again.</p>}
+            </div>
+          </>
+        )}
       </>
     ),
   });

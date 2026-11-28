@@ -284,6 +284,23 @@ export class LetterRepo {
     return (this.db.prepare("SELECT signed_pdf FROM letters WHERE id = ?").get(id) as { signed_pdf: Buffer | null } | undefined)?.signed_pdf ?? undefined;
   }
 
+  savePreviews(id: number, pngs: Buffer[]): void {
+    const clear = this.db.prepare("DELETE FROM letter_previews WHERE letter_id = ?");
+    const add = this.db.prepare("INSERT INTO letter_previews (letter_id, page, png) VALUES (?, ?, ?)");
+    this.db.transaction(() => {
+      clear.run(id);
+      pngs.forEach((png, i) => add.run(id, i + 1, png));
+    })();
+  }
+
+  previewCount(id: number): number {
+    return (this.db.prepare("SELECT COUNT(*) AS n FROM letter_previews WHERE letter_id = ?").get(id) as { n: number }).n;
+  }
+
+  preview(id: number, page: number): Buffer | undefined {
+    return (this.db.prepare("SELECT png FROM letter_previews WHERE letter_id = ? AND page = ?").get(id, page) as { png: Buffer } | undefined)?.png;
+  }
+
   /** Only drafts can be deleted; sent letters are kept as records. */
   deleteDraft(id: number): boolean {
     return this.db.prepare("DELETE FROM letters WHERE id = ? AND status = 'draft'").run(id).changes > 0;

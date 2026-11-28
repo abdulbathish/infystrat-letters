@@ -24,6 +24,8 @@ export interface StudioRole {
 export interface Studio {
   editorHtml(opts: { nonce: string; roles: StudioRole[]; userName: string }): string;
   printHtml(letter: Record<string, unknown>): string;
+  /** The same page with the "Unsigned draft" watermark kept, for the on-screen preview. */
+  previewHtml(letter: Record<string, unknown>): string;
 }
 
 type Patch = [find: string, replace: string];
@@ -33,7 +35,7 @@ const PERSON_END = `(ct && ct.trim() ? '<p class="contact">' + inline(ct) + "</p
 
 const PATCHES: Patch[] = [
   // The server decides whether a letter is signed: only the server's print page drops the watermark.
-  ["const isSigned = () => false;", "const isSigned = () => !!window.__LETTERS_PRINT__;"],
+  ["const isSigned = () => false;", "const isSigned = () => !!window.__LETTERS_PRINT__ && !window.__LETTERS_PREVIEW__;"],
   // The print page is given the letter instead of reading this browser's storage.
   [
     "let state = Object.assign(defaults(), store.get(LS_CUR, {}));",
@@ -114,6 +116,10 @@ export function loadStudio(path = root("studio/index.html"), bridgePath = root("
     printHtml(letter) {
       const cfg = `<script>window.__LETTERS_PRINT__=true;window.__LETTERS_STATE__=${scriptJson(letter)};</script>`;
       return doc(`<style>${printFonts}${EXTRA_CSS}</style>`, cfg + base);
+    },
+    previewHtml(letter) {
+      const cfg = `<script>window.__LETTERS_PRINT__=true;window.__LETTERS_PREVIEW__=true;window.__LETTERS_STATE__=${scriptJson(letter)};</script>`;
+      return doc(`<style>${printFonts}${EXTRA_CSS}.page{box-shadow:none!important}</style>`, cfg + base);
     },
   };
 }

@@ -12,6 +12,7 @@ export interface LetterDeps {
   letters: LetterRepo;
   studio: Studio;
   renderPdf: (html: string) => Promise<Buffer>;
+  renderPreview: (html: string) => Promise<Buffer[]>;
   locate?: (pdf: Buffer) => Promise<Placement>;
   sign: SignApi | null;
   appUrl: string;
@@ -63,6 +64,7 @@ export async function createFromStudio(d: LetterDeps, me: Me, input: unknown): P
   const printed = { ...letter, sigMode: "line", sigImg: "", two: false, s2Name: "", s2Title: "", s2Org: "" };
 
   const pdf = await d.renderPdf(d.studio.printHtml(printed));
+  const previews = await d.renderPreview(d.studio.previewHtml(printed));
   const placement = await (d.locate ?? locateFields)(pdf);
   const content: StoredContent = { source: "studio", deptName: dept.name, letter };
   const id = d.letters.create({
@@ -78,8 +80,20 @@ export async function createFromStudio(d: LetterDeps, me: Me, input: unknown): P
     pdf,
     placement,
   });
+  d.letters.savePreviews(id, previews);
   d.repo.audit(me.email, "letter drafted", `${reference}: ${subject} → ${role.code}`);
   return id;
+}
+
+/** Watermarked page images, made now for a letter from before previews existed. */
+export async function ensurePreviews(d: LetterDeps, l: LetterRow): Promise<number> {
+  const have = d.letters.previewCount(l.id);
+  if (have) return have;
+  const letter = contentOf(l).letter;
+  if (!letter) return 0;
+  const pngs = await d.renderPreview(d.studio.previewHtml({ ...letter, sigMode: "line", sigImg: "", two: false }));
+  d.letters.savePreviews(l.id, pngs);
+  return pngs.length;
 }
 
 const inFlight = new Set<number>();

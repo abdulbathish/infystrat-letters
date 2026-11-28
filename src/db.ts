@@ -91,6 +91,15 @@ const migrations: string[] = [
   ALTER TABLE letters ADD COLUMN opened_at TEXT;
   ALTER TABLE letters ADD COLUMN signed_pdf BLOB;
   `,
+  // 4: watermarked page images shown on the letter page, so the clean unsigned PDF is never served.
+  `
+  CREATE TABLE letter_previews (
+    letter_id INTEGER NOT NULL REFERENCES letters(id) ON DELETE CASCADE,
+    page      INTEGER NOT NULL,
+    png       BLOB NOT NULL,
+    PRIMARY KEY (letter_id, page)
+  );
+  `,
 ];
 
 export function openDb(path: string): DB {
