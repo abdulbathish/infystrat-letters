@@ -43,7 +43,7 @@ export async function createFromStudio(d: LetterDeps, me: Me, input: unknown): P
   if (!role.holder_email) throw new UserError(`No one is assigned to ${role.code} yet. An admin can set it under Roles.`);
 
   const open = openFields(l);
-  if (open) throw new UserError(`${open} field${open > 1 ? "s are" : " is"} still in [brackets]. Fill ${open > 1 ? "them" : "it"} in first.`);
+  if (open.length) throw new UserError(`Still in [brackets]: ${open.map((f) => f.label + (f.n > 1 ? ` (${f.n})` : "")).join(", ")}. Fill these in first.`);
   const subject = l.subject.trim();
   if (!subject) throw new UserError("Add a subject.");
   if (!l.body.trim()) throw new UserError("Write the letter.");

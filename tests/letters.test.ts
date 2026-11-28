@@ -132,7 +132,7 @@ describe("making and sending a letter", () => {
     const t = await ready();
     const r = await t.submit({ body: "Dear [name], welcome." });
     expect(r.res.status).toBe(400);
-    expect(r.error).toContain("still in [brackets]");
+    expect(r.error).toBe("Still in [brackets]: Letter text. Fill these in first.");
     expect((await t.submit({ body: "See [our site](https://www.infystrat.com)." })).res.status).toBe(200);
   });
 

@@ -41,6 +41,11 @@ const PATCHES: Patch[] = [
   ],
   // References come from the register when the letter is submitted, so changing department must not invent one.
   ["  if (d.code) { state.ref =", "  if (d.code && !window.__LETTERS__ && !window.__LETTERS_PRINT__) { state.ref ="],
+  // The editor counts only the fields that are in use, the same way the server checks them.
+  [
+    `const n = TEXT_FIELDS.reduce((a, k) => a + ((String(state[k] || "").match(PH_RE) || []).length), 0);`,
+    `const n = window.__LETTERS_OPEN__ ? window.__LETTERS_OPEN__(state).reduce((a, f) => a + f.n, 0) : TEXT_FIELDS.reduce((a, k) => a + ((String(state[k] || "").match(PH_RE) || []).length), 0);`,
+  ],
   // Print page: an invisible marker at the top-left of the signing space, so the server can place Sign's field there.
   [
     SIG_LINE,

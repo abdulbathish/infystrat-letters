@@ -9,6 +9,20 @@
   const PH_RE = /\[([^\[\]]+)\](?!\()/;
   const REF_NOTE = "Given when you submit";
 
+  /* Fields still holding a [placeholder], in the order they appear on the form. Only fields that are in use count:
+     the recipient's statement only with the sign-back box, the department name only for "Other". The server checks the same. */
+  const LABELS = [
+    ["deptCustom", "Department name"], ["rName", "Recipient name"], ["rTitle", "Recipient title"], ["rOrg", "Recipient organisation"],
+    ["rAddr", "Recipient address"], ["subject", "Subject"], ["salutation", "Greeting"], ["body", "Letter text"], ["closing", "Closing"],
+    ["acceptText", "Recipient's statement"], ["encl", "Enclosures"], ["cc", "Copy to"], ["sName", "Who signs"], ["sOrg", "Department or company line"],
+  ];
+  const PH_ALL = /\[([^\[\]]+)\](?!\()/g;
+  const openFields = (l) => LABELS
+    .filter(([k]) => (k !== "acceptText" || l.accept) && (k !== "deptCustom" || l.dept === "Other"))
+    .map(([k, label]) => ({ k, label, n: (String(l[k] || "").match(PH_ALL) || []).length }))
+    .filter((f) => f.n > 0);
+  window.__LETTERS_OPEN__ = openFields;
+
   const set = (id, value) => {
     const e = $(id);
     if (!e) return;
@@ -104,13 +118,29 @@
     applyRole();
   }, 0)));
 
+  /* Show what is left and go to the first one. Replaces the Studio's own jump, which skipped some fields. */
+  const goToOpen = (list) => {
+    const f = list[0];
+    toast("Still to fill: " + list.map((x) => x.label + (x.n > 1 ? " (" + x.n + ")" : "")).join(", ") + ".");
+    const e = f.k === "sName" ? pick : $(f.k);
+    const d = e && e.closest("details"); if (d) d.open = true;
+    if (!e) return;
+    e.focus();
+    if (e.setSelectionRange && f.k !== "sName") { PH_ALL.lastIndex = 0; const m = PH_ALL.exec(e.value); if (m) e.setSelectionRange(m.index, m.index + m[0].length); }
+    e.scrollIntoView({ block: "center", behavior: "smooth" });
+  };
+  $("fillChip").addEventListener("click", (ev) => {
+    ev.stopImmediatePropagation();
+    const list = openFields(current());
+    if (list.length) goToOpen(list); else toast("All fields are filled. You can submit.");
+  }, true);
+
   /* Submit. */
-  const TEXT = ["rName","rTitle","rOrg","rAddr","subject","salutation","body","closing","acceptText","sName","sTitle","sOrg","encl","cc"];
   submit.addEventListener("click", async () => {
     const letter = current();
     if (!pick.value) { toast("Choose who signs, under step 5."); pick.focus(); return; }
-    const open = TEXT.filter((k) => (k !== "acceptText" || letter.accept) && PH_RE.test(String(letter[k] || "")));
-    if (open.length) { toast("Fill in the highlighted fields first. Use the fields counter at the top to find them."); return; }
+    const open = openFields(letter);
+    if (open.length) { goToOpen(open); return; }
     if (!String(letter.subject || "").trim()) { toast("Add a subject."); $("subject").focus(); return; }
     letter.rEmail = rEmail.value.trim();
     if (letter.rEmail && !rEmail.checkValidity()) { toast("Check the recipient email."); rEmail.focus(); return; }

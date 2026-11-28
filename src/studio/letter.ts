@@ -56,14 +56,27 @@ export type StudioLetter = z.infer<typeof studioLetter>;
 export const submission = z.object({ role: z.string().trim().min(1, "Choose who signs"), letter: studioLetter });
 
 const PH_RE = /\[([^\[\]]+)\](?!\()/g;
-const TEXT_FIELDS = ["rName", "rTitle", "rOrg", "rAddr", "subject", "salutation", "body", "closing", "sOrg", "encl", "cc"] as const;
+const LABELS: [keyof StudioLetter, string][] = [
+  ["deptCustom", "Department name"],
+  ["rName", "Recipient name"],
+  ["rTitle", "Recipient title"],
+  ["rOrg", "Recipient organisation"],
+  ["rAddr", "Recipient address"],
+  ["subject", "Subject"],
+  ["salutation", "Greeting"],
+  ["body", "Letter text"],
+  ["closing", "Closing"],
+  ["acceptText", "Recipient's statement"],
+  ["encl", "Enclosures"],
+  ["cc", "Copy to"],
+  ["sOrg", "Department or company line"],
+];
 
-/** Fields still holding a [placeholder]. A letter with any of them is not ready to sign. */
-export function openFields(l: StudioLetter): number {
-  const fields: string[] = TEXT_FIELDS.map((k) => l[k]);
-  if (l.accept) fields.push(l.acceptText);
-  if (l.dept === "Other") fields.push(l.deptCustom);
-  return fields.reduce((n, v) => n + (v.match(PH_RE)?.length ?? 0), 0);
+/** Fields in use that still hold a [placeholder]. A letter with any of them is not ready to sign. */
+export function openFields(l: StudioLetter): { label: string; n: number }[] {
+  return LABELS.filter(([k]) => (k !== "acceptText" || l.accept) && (k !== "deptCustom" || l.dept === "Other"))
+    .map(([k, label]) => ({ label, n: String(l[k] ?? "").match(PH_RE)?.length ?? 0 }))
+    .filter((f) => f.n > 0);
 }
 
 export const deptOf = (l: StudioLetter) =>
