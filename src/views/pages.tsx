@@ -1,9 +1,10 @@
+import { raw } from "hono/html";
 import type { Child } from "hono/jsx";
 import type { Me } from "../auth.js";
 import type { AuditEntry, LetterRow, Role, User } from "../repo.js";
 import { css } from "./styles.js";
 
-const Shell = (p: { title: string; children: Child }) =>
+const Shell = (p: { title: string; children: Child; bodyClass?: string }) =>
   "<!doctype html>" +
   (
     <html lang="en">
@@ -12,9 +13,14 @@ const Shell = (p: { title: string; children: Child }) =>
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="robots" content="noindex" />
         <title>{p.title} · InfyStrat Letters</title>
-        <style>{css}</style>
+        <meta name="theme-color" content="#002369" />
+        <link rel="icon" href="/brand/favicon.ico" sizes="any" />
+        <link rel="icon" href="/brand/icon.svg" type="image/svg+xml" />
+        <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
+        <link rel="preload" href="/brand/plex.woff2" as="font" type="font/woff2" crossorigin="" />
+        <style>{raw(css)}</style>
       </head>
-      <body>{p.children}</body>
+      <body class={p.bodyClass ?? ""}>{p.children}</body>
     </html>
   ).toString();
 
@@ -25,10 +31,12 @@ const Layout = (p: { me: Me; tab: Tab; title: string; children: Child }) =>
     title: p.title,
     children: (
       <>
-        <div class="strip" />
         <header class="top">
           <div class="in">
-            <a class="brand" href="/">InfyStrat Letters</a>
+            <a class="brand" href="/" aria-label="InfyStrat Letters home">
+              <img src="/brand/logo-white.svg" alt="InfyStrat" />
+              <span>Letters</span>
+            </a>
             <nav>
               <a href="/" class={p.tab === "home" ? "on" : ""}>Letters</a>
               {p.me.isAdmin && (
@@ -42,11 +50,12 @@ const Layout = (p: { me: Me; tab: Tab; title: string; children: Child }) =>
             <div class="who">
               <span>{p.me.name || p.me.email}</span>
               <form class="inline" method="post" action="/auth/logout">
-                <button class="ghost" type="submit">Sign out</button>
+                <button type="submit">Sign out</button>
               </form>
             </div>
           </div>
         </header>
+        <div class="strip" />
         <main>{p.children}</main>
       </>
     ),
@@ -62,13 +71,19 @@ const Msg = (p: { ok?: string | undefined; err?: string | undefined }) => (
 export const SignInPage = (p: { error?: string | undefined; microsoft: boolean; devLogin: boolean }) =>
   Shell({
     title: "Sign in",
+    bodyClass: "auth",
     children: (
-      <div class="signin">
-        <div class="box">
-          <div class="strip" />
-          <div class="pad">
-            <h1>InfyStrat Letters</h1>
-            <p class="muted">Company letters signed by the right role, through InfyStrat Sign.</p>
+      <div class="auth-wrap">
+        <div class="panel">
+          <img src="/brand/logo-white.svg" alt="InfyStrat" />
+          <p>Write, sign and send company letters.</p>
+        </div>
+        <div class="auth-main">
+          <div class="auth-card">
+            <span class="rule" />
+            <h1>Sign in to Letters</h1>
+            <p class="lead">Use your InfyStrat Microsoft 365 account.</p>
+            <hr />
             <Msg err={p.error} />
             {p.microsoft ? (
               <a class="btn" href="/auth/login">Sign in with Microsoft</a>
@@ -76,12 +91,12 @@ export const SignInPage = (p: { error?: string | undefined; microsoft: boolean; 
               <p class="muted">Microsoft sign-in is not set up on this server yet.</p>
             )}
             {p.devLogin && (
-              <form method="post" action="/auth/dev-login" style="margin-top:20px">
+              <form method="post" action="/auth/dev-login" class="form" style="margin-top:22px">
                 <label class="field">
                   <span>Local testing: sign in as</span>
                   <input type="email" name="email" required placeholder="name@infystrat.com" />
                 </label>
-                <p><button type="submit">Dev sign-in</button></p>
+                <button type="submit">Dev sign-in</button>
               </form>
             )}
           </div>
@@ -294,7 +309,7 @@ export const RolesPage = (p: { me: Me; roles: Role[]; ok?: string | undefined; e
                   </td>
                   <td>
                     <form id={`role-${r.id}`} method="post" action={`/admin/roles/${r.id}`}>
-                      <button type="submit">Save</button>
+                      <button class="small" type="submit">Save</button>
                     </form>
                   </td>
                 </tr>
@@ -358,7 +373,7 @@ export const PeoplePage = (p: { me: Me; users: User[]; domains: string[]; bootst
                     <td>
                       <form id={f} method="post" action="/admin/people">
                         <input type="hidden" name="email" value={u.email} />
-                        <button type="submit">Save</button>
+                        <button class="small" type="submit">Save</button>
                       </form>
                     </td>
                   </tr>

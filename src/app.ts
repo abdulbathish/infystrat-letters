@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { serveStatic } from "@hono/node-server/serve-static";
 import { csrf } from "hono/csrf";
 import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
@@ -14,6 +15,13 @@ export function createApp(cfg: Config, repo: Repo, letters: Omit<LetterDeps, "re
   const app = new Hono<Env>();
 
   app.get("/healthz", (c) => c.json({ ok: true }));
+  // Brand assets shared with InfyStrat Sign: logo, world map, fonts, icons.
+  app.use("/brand/*", async (c, next) => {
+    await next();
+    c.header("cache-control", "public, max-age=604800");
+  });
+  app.use("/brand/*", serveStatic({ root: "./public" }));
+  app.get("/favicon.ico", serveStatic({ path: "./public/brand/favicon.ico" }));
 
   app.use(
     "*",

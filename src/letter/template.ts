@@ -7,7 +7,7 @@ const ASSETS = {
   logo: asset("logo-white-h.png"),
   lotus: asset("lotus.png"),
   plex: asset("IBMPlexSans.woff2"),
-  archivo: asset("Archivo-600.woff2"),
+  archivo: asset("Archivo.woff2"),
 };
 
 /** Invisible words drawn at the top-left corner of the boxes where Sign places its fields. */
@@ -59,7 +59,7 @@ const paragraphs = (s: string) =>
 
 const CSS = `
 @font-face{font-family:"IBM Plex Sans";src:url(data:font/woff2;base64,${ASSETS.plex}) format("woff2");font-weight:400 600}
-@font-face{font-family:"Archivo";src:url(data:font/woff2;base64,${ASSETS.archivo}) format("woff2");font-weight:600;font-stretch:112%}
+@font-face{font-family:"Archivo";src:url(data:font/woff2;base64,${ASSETS.archivo}) format("woff2");font-weight:100 900;font-stretch:62% 125%}
 :root{--paper:#FFFFFF;--ink:#16203A;--ink-soft:#556079;--line:#D8DFEA;--navy:#002369;--blue:#2256A2;--magenta:#EF5999;--orange:#F36E23;--yellow:#FCC218;--green:#7DA83F;
 --sans:"IBM Plex Sans","Helvetica Neue",Arial,sans-serif;--display:"Archivo","IBM Plex Sans",Arial,sans-serif;color-scheme:light}
 *{box-sizing:border-box}

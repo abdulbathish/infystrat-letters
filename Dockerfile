@@ -16,6 +16,7 @@ WORKDIR /app
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY assets ./assets
+COPY public ./public
 COPY package.json ./
 RUN mkdir -p /data && chown node:node /data
 USER node
