@@ -1,14 +1,39 @@
 import { createApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { openDb } from "../src/db.js";
-import { Repo } from "../src/repo.js";
+import { readFileSync } from "node:fs";
+import { LetterRepo, Repo } from "../src/repo.js";
+import type { SendRequest, SignApi } from "../src/sign/client.js";
+
+export const FIXTURE_PDF = readFileSync(new URL("./fixtures/letter-two-pages.pdf", import.meta.url));
+
+export class FakeSign implements SignApi {
+  sent: SendRequest[] = [];
+  fail: string | null = null;
+  async send(req: SendRequest) {
+    if (this.fail) throw new Error(this.fail);
+    this.sent.push(req);
+    return `env_${this.sent.length}`;
+  }
+}
 
 export const ORIGIN = "http://localhost:3000";
 
-export function setup(env: Record<string, string> = {}) {
+export function setup(env: Record<string, string> = {}, opts: { noSign?: boolean } = {}) {
   const cfg = loadConfig({ NODE_ENV: "test", APP_URL: ORIGIN, DEV_LOGIN: "1", BOOTSTRAP_ADMINS: "boss@infystrat.com", ...env });
-  const repo = new Repo(openDb(":memory:"));
-  const app = createApp(cfg, repo);
+  const db = openDb(":memory:");
+  const repo = new Repo(db);
+  const letters = new LetterRepo(db);
+  const sign = new FakeSign();
+  const rendered: string[] = [];
+  const app = createApp(cfg, repo, {
+    letters,
+    sign: opts.noSign ? null : sign,
+    renderPdf: async (html) => {
+      rendered.push(html);
+      return FIXTURE_PDF;
+    },
+  });
 
   async function login(email: string): Promise<string | null> {
     const res = await app.request("/auth/dev-login", {
@@ -31,5 +56,5 @@ export function setup(env: Record<string, string> = {}) {
 
   const get = (path: string, cookie?: string) => app.request(path, { headers: cookie ? { cookie } : {} });
 
-  return { cfg, repo, app, login, post, get };
+  return { cfg, repo, letters, sign, rendered, app, login, post, get };
 }

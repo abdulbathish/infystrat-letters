@@ -10,12 +10,24 @@ It runs at `letters.infystrat.com` as its own container. It never changes InfySt
 
 | Step | What | State |
 | --- | --- | --- |
-| 1 | Skeleton: Microsoft sign-in, people allow-list, roles, activity log, image build | This PR |
-| 2 | One letter end to end: letterhead PDF, signature placement, send through Sign | Next |
+| 1 | Skeleton: Microsoft sign-in, people allow-list, roles, activity log, image build | Done |
+| 2 | One letter end to end: letterhead PDF, signature placement, send through Sign | Done |
 | 3 | Status from Sign webhooks, signed-PDF storage, completion email | |
 | 4 | Letter types with forms, reference numbers per department | |
 | 5 | Cancel, declined handling | |
 | 6 | Go live: nginx, TLS, DNS, nightly backup, handover | |
+
+## How a letter is made
+
+1. A creator fills in the form at **New letter**: who signs (a role), department, subject, recipient and text.
+2. The app takes the next reference for that department and year (`HR/LTR/2026/0001`), fills the InfyStrat letterhead
+   (`src/letter/template.ts`) and prints it to A4 PDF with Chromium.
+3. The signature block draws a signature box and a date box, each with an invisible marker word. The app reads the
+   markers' positions back out of the PDF (`src/letter/locate.ts`), so the fields land on the right page even when the
+   letter runs long.
+4. The creator checks the PDF and presses **Send for signature**. The app creates an envelope in InfyStrat Sign with the
+   role's signer and the two fields, and sends it (`src/sign/client.ts`, Sign API v2). The letter shows as
+   *Waiting for signature*.
 
 ## Who can do what
 

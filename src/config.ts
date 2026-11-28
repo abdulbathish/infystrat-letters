@@ -31,6 +31,11 @@ const schema = z
       .default("")
       .transform((v) => v === "1" || v === "true"),
     SESSION_HOURS: z.coerce.number().positive().default(12),
+    /** InfyStrat Sign address and an API token from Settings > API tokens. Letters can't be sent without them. */
+    SIGN_URL: z.url().default("https://sign.infystrat.com"),
+    SIGN_API_TOKEN: z.string().default(""),
+    /** Chromium used to print letters to PDF. */
+    CHROMIUM_PATH: z.string().default("/usr/bin/chromium"),
   })
   .superRefine((c, ctx) => {
     if (c.NODE_ENV === "production") {

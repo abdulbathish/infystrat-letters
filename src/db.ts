@@ -54,6 +54,38 @@ const migrations: string[] = [
     ('HR',   'Head of Human Resources', 60),
     ('OPS',  'Head of Operations', 70);
   `,
+  `
+  CREATE TABLE letters (
+    id            INTEGER PRIMARY KEY,
+    reference     TEXT NOT NULL UNIQUE,
+    department    TEXT NOT NULL,
+    title         TEXT NOT NULL,
+    content       TEXT NOT NULL,          -- JSON of the form fields
+    role_code     TEXT NOT NULL,
+    role_title    TEXT NOT NULL,
+    signer_name   TEXT NOT NULL,
+    signer_email  TEXT NOT NULL,
+    creator_email TEXT NOT NULL,
+    status        TEXT NOT NULL DEFAULT 'draft'
+                  CHECK (status IN ('draft','pending','completed','declined','cancelled')),
+    pdf           BLOB,
+    placement     TEXT,                   -- JSON: where the fields go
+    envelope_id   TEXT,
+    last_error    TEXT NOT NULL DEFAULT '',
+    created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    sent_at       TEXT,
+    completed_at  TEXT
+  );
+  CREATE INDEX letters_creator ON letters(creator_email, id DESC);
+  CREATE INDEX letters_envelope ON letters(envelope_id);
+
+  CREATE TABLE ref_counters (
+    department  TEXT NOT NULL,
+    year        INTEGER NOT NULL,
+    last        INTEGER NOT NULL,
+    PRIMARY KEY (department, year)
+  );
+  `,
 ];
 
 export function openDb(path: string): DB {

@@ -152,3 +152,109 @@ export class Repo {
     return this.db.prepare("SELECT * FROM audit ORDER BY id DESC LIMIT ?").all(limit) as AuditEntry[];
   }
 }
+
+// ---- letters ---------------------------------------------------------------
+
+export type LetterStatus = "draft" | "pending" | "completed" | "declined" | "cancelled";
+
+export interface LetterRow {
+  id: number;
+  reference: string;
+  department: string;
+  title: string;
+  content: string;
+  role_code: string;
+  role_title: string;
+  signer_name: string;
+  signer_email: string;
+  creator_email: string;
+  status: LetterStatus;
+  placement: string | null;
+  envelope_id: string | null;
+  last_error: string;
+  created_at: string;
+  sent_at: string | null;
+  completed_at: string | null;
+}
+
+const LETTER_COLS =
+  "id, reference, department, title, content, role_code, role_title, signer_name, signer_email, creator_email, status, placement, envelope_id, last_error, created_at, sent_at, completed_at";
+
+export class LetterRepo {
+  constructor(private db: DB) {}
+
+  /** Next reference for a department, e.g. HR/LTR/2026/0007. Numbers run per department per year and are never reused. */
+  nextReference(department: string, year: number): string {
+    const row = this.db
+      .prepare(
+        `INSERT INTO ref_counters (department, year, last) VALUES (?, ?, 1)
+         ON CONFLICT(department, year) DO UPDATE SET last = last + 1 RETURNING last`,
+      )
+      .get(department, year) as { last: number };
+    return `${department}/LTR/${year}/${String(row.last).padStart(4, "0")}`;
+  }
+
+  create(l: {
+    reference: string;
+    department: string;
+    title: string;
+    content: unknown;
+    role_code: string;
+    role_title: string;
+    signer_name: string;
+    signer_email: string;
+    creator_email: string;
+    pdf: Buffer;
+    placement: unknown;
+  }): number {
+    const res = this.db
+      .prepare(
+        `INSERT INTO letters (reference, department, title, content, role_code, role_title, signer_name, signer_email, creator_email, pdf, placement)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        l.reference,
+        l.department,
+        l.title,
+        JSON.stringify(l.content),
+        l.role_code,
+        l.role_title,
+        l.signer_name,
+        l.signer_email.toLowerCase(),
+        l.creator_email.toLowerCase(),
+        l.pdf,
+        JSON.stringify(l.placement),
+      );
+    return Number(res.lastInsertRowid);
+  }
+
+  get(id: number): LetterRow | undefined {
+    return this.db.prepare(`SELECT ${LETTER_COLS} FROM letters WHERE id = ?`).get(id) as LetterRow | undefined;
+  }
+
+  pdf(id: number): Buffer | undefined {
+    return (this.db.prepare("SELECT pdf FROM letters WHERE id = ?").get(id) as { pdf: Buffer | null } | undefined)?.pdf ?? undefined;
+  }
+
+  list(opts: { creator?: string; limit?: number } = {}): LetterRow[] {
+    const limit = opts.limit ?? 200;
+    if (opts.creator)
+      return this.db.prepare(`SELECT ${LETTER_COLS} FROM letters WHERE creator_email = ? ORDER BY id DESC LIMIT ?`).all(opts.creator.toLowerCase(), limit) as LetterRow[];
+    return this.db.prepare(`SELECT ${LETTER_COLS} FROM letters ORDER BY id DESC LIMIT ?`).all(limit) as LetterRow[];
+  }
+
+  markSent(id: number, envelopeId: string): void {
+    this.db
+      .prepare("UPDATE letters SET status = 'pending', envelope_id = ?, sent_at = ?, last_error = '' WHERE id = ? AND status = 'draft'")
+      .run(envelopeId, new Date().toISOString(), id);
+  }
+
+  setError(id: number, message: string): void {
+    this.db.prepare("UPDATE letters SET last_error = ? WHERE id = ?").run(message.slice(0, 500), id);
+  }
+
+  /** Only drafts can be deleted; sent letters are kept as records. */
+  deleteDraft(id: number): boolean {
+    return this.db.prepare("DELETE FROM letters WHERE id = ? AND status = 'draft'").run(id).changes > 0;
+  }
+}

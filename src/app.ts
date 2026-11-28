@@ -3,13 +3,14 @@ import { csrf } from "hono/csrf";
 import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
 import type { Env } from "./auth.js";
-import { authRoutes, requireUser, sessionMiddleware } from "./auth.js";
+import { authRoutes, sessionMiddleware } from "./auth.js";
 import type { Config } from "./config.js";
-import type { Repo } from "./repo.js";
+import type { LetterRepo, Repo } from "./repo.js";
+import type { LetterDeps } from "./letter/service.js";
+import { letterRoutes } from "./routes/letters.js";
 import { adminRoutes } from "./routes/admin.js";
-import { HomePage } from "./views/pages.js";
 
-export function createApp(cfg: Config, repo: Repo): Hono<Env> {
+export function createApp(cfg: Config, repo: Repo, letters: Omit<LetterDeps, "repo" | "appUrl"> & { letters: LetterRepo }): Hono<Env> {
   const app = new Hono<Env>();
 
   app.get("/healthz", (c) => c.json({ ok: true }));
@@ -22,7 +23,7 @@ export function createApp(cfg: Config, repo: Repo): Hono<Env> {
         styleSrc: ["'self'", "'unsafe-inline'"],
         imgSrc: ["'self'", "data:"],
         formAction: ["'self'", "https://login.microsoftonline.com"],
-        frameAncestors: ["'none'"],
+        frameAncestors: ["'self'"],
       },
     }),
   );
@@ -33,7 +34,7 @@ export function createApp(cfg: Config, repo: Repo): Hono<Env> {
   app.route("/", authRoutes(cfg, repo));
   app.route("/admin", adminRoutes(cfg, repo));
 
-  app.get("/", requireUser, (c) => c.html(HomePage({ me: c.get("me")!, roles: repo.listRoles() })));
+  app.route("/", letterRoutes({ ...letters, repo, appUrl: cfg.APP_URL }));
 
   app.notFound((c) => c.text("Not found", 404));
   app.onError((err, c) => {

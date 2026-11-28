@@ -22,7 +22,7 @@ th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-a
 th{font-weight:600;color:var(--muted);font-size:12.5px;text-transform:uppercase;letter-spacing:.3px}
 tr.off td{color:var(--muted)}
 .scroll{overflow-x:auto}
-input[type=text],input[type=email]{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:6px;width:100%;min-width:120px;background:#fff;color:var(--ink)}
+input[type=text],input[type=email],input[type=date]{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:6px;width:100%;min-width:120px;background:#fff;color:var(--ink)}
 input:focus{outline:2px solid var(--blue);outline-offset:-1px}
 label.chk{display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
 button,.btn{font:inherit;font-weight:600;background:var(--blue);color:#fff;border:0;border-radius:6px;padding:8px 14px;cursor:pointer;text-decoration:none;display:inline-block}
@@ -40,4 +40,16 @@ button.ghost{background:transparent;color:inherit;border:1px solid currentColor;
 .signin h1{font-size:20px}
 .muted{color:var(--muted);font-size:13px}
 form.inline{display:inline}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+.tag.good{background:#E8F5E9;border-color:#A5D6A7;color:var(--good)}
+.tag.bad{background:#FDECEA;border-color:#F5B7B1;color:var(--bad)}
+select,textarea{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:6px;width:100%;background:#fff;color:var(--ink)}
+textarea{resize:vertical;line-height:1.5}
+.form{display:flex;flex-direction:column;gap:14px}
+.grid.two{grid-template-columns:repeat(auto-fit,minmax(260px,1fr));align-items:start}
+.row-btns{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px}
+button:disabled{opacity:.5;cursor:not-allowed}
+.facts{margin:0 0 20px}.facts div{display:grid;grid-template-columns:140px 1fr;gap:12px;padding:4px 0}.facts dt{color:var(--muted)}.facts dd{margin:0;overflow-wrap:anywhere}
+iframe.pdf{width:100%;height:80vh;min-height:520px;border:1px solid var(--line);border-radius:8px;background:#fff}
+@media (max-width:600px){.facts div{grid-template-columns:1fr;gap:0}}
 `;
