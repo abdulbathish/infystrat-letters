@@ -54,10 +54,10 @@ jobs:
       - name: Smoke test
         run: |
           IMG=$(echo "${{ steps.meta.outputs.tags }}" | head -1)
-          docker run -d --name t -p 3000:3000 -e APP_URL=http://localhost:3000 -e NODE_ENV=development "$IMG"
+          docker run -d --name letters-smoke -p 3000:3000 -e APP_URL=http://localhost:3000 -e NODE_ENV=development "$IMG"
           for i in $(seq 1 20); do curl -fsS http://localhost:3000/healthz && break; sleep 1; done
-          curl -fsS http://localhost:3000/signin | grep -q "InfyStrat Letters"
-          docker rm -f t
+          curl -fsS http://localhost:3000/signin | grep -q "InfyStrat Letters" || { docker logs letters-smoke; exit 1; }
+          docker rm -f letters-smoke
       - name: Summary
         if: github.event_name != 'pull_request'
         run: |
