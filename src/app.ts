@@ -1,0 +1,45 @@
+import { Hono } from "hono";
+import { csrf } from "hono/csrf";
+import { HTTPException } from "hono/http-exception";
+import { secureHeaders } from "hono/secure-headers";
+import type { Env } from "./auth.js";
+import { authRoutes, requireUser, sessionMiddleware } from "./auth.js";
+import type { Config } from "./config.js";
+import type { Repo } from "./repo.js";
+import { adminRoutes } from "./routes/admin.js";
+import { HomePage } from "./views/pages.js";
+
+export function createApp(cfg: Config, repo: Repo): Hono<Env> {
+  const app = new Hono<Env>();
+
+  app.get("/healthz", (c) => c.json({ ok: true }));
+
+  app.use(
+    "*",
+    secureHeaders({
+      contentSecurityPolicy: {
+        defaultSrc: ["'self'"],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        imgSrc: ["'self'", "data:"],
+        formAction: ["'self'", "https://login.microsoftonline.com"],
+        frameAncestors: ["'none'"],
+      },
+    }),
+  );
+  // Forms must come from our own origin.
+  app.use("*", csrf({ origin: new URL(cfg.APP_URL).origin }));
+  app.use("*", sessionMiddleware(cfg, repo));
+
+  app.route("/", authRoutes(cfg, repo));
+  app.route("/admin", adminRoutes(cfg, repo));
+
+  app.get("/", requireUser, (c) => c.html(HomePage({ me: c.get("me")!, roles: repo.listRoles() })));
+
+  app.notFound((c) => c.text("Not found", 404));
+  app.onError((err, c) => {
+    if (err instanceof HTTPException) return err.getResponse();
+    console.error(err);
+    return c.text("Something went wrong.", 500);
+  });
+  return app;
+}

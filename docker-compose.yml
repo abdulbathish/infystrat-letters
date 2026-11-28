@@ -1,0 +1,20 @@
+# InfyStrat Letters on the InfyStrat server, next to InfyStrat Sign.
+# nginx proxies letters.infystrat.com to 127.0.0.1:3002.
+services:
+  letters:
+    image: ${LETTERS_IMAGE:-ghcr.io/abdulbathish/infystrat-letters:latest}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      DATABASE_PATH: /data/letters.db
+    ports:
+      - "127.0.0.1:3002:3000"
+    volumes:
+      - letters-data:/data
+    mem_limit: 512m
+    cpus: 0.75
+
+volumes:
+  letters-data:
