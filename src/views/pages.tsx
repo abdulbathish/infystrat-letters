@@ -1,9 +1,10 @@
+import { raw } from "hono/html";
 import type { Child } from "hono/jsx";
 import type { Me } from "../auth.js";
-import type { AuditEntry, Role, User } from "../repo.js";
+import type { AuditEntry, LetterRow, Role, User } from "../repo.js";
 import { css } from "./styles.js";
 
-const Shell = (p: { title: string; children: Child }) =>
+const Shell = (p: { title: string; children: Child; bodyClass?: string }) =>
   "<!doctype html>" +
   (
     <html lang="en">
@@ -12,9 +13,14 @@ const Shell = (p: { title: string; children: Child }) =>
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="robots" content="noindex" />
         <title>{p.title} · InfyStrat Letters</title>
-        <style>{css}</style>
+        <meta name="theme-color" content="#002369" />
+        <link rel="icon" href="/brand/favicon.ico" sizes="any" />
+        <link rel="icon" href="/brand/icon.svg" type="image/svg+xml" />
+        <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
+        <link rel="preload" href="/brand/plex.woff2" as="font" type="font/woff2" crossorigin="" />
+        <style>{raw(css)}</style>
       </head>
-      <body>{p.children}</body>
+      <body class={p.bodyClass ?? ""}>{p.children}</body>
     </html>
   ).toString();
 
@@ -25,10 +31,12 @@ const Layout = (p: { me: Me; tab: Tab; title: string; children: Child }) =>
     title: p.title,
     children: (
       <>
-        <div class="strip" />
         <header class="top">
           <div class="in">
-            <a class="brand" href="/">InfyStrat Letters</a>
+            <a class="brand" href="/" aria-label="InfyStrat Letters home">
+              <img src="/brand/logo-white.svg" alt="InfyStrat" />
+              <span>Letters</span>
+            </a>
             <nav>
               <a href="/" class={p.tab === "home" ? "on" : ""}>Letters</a>
               {p.me.isAdmin && (
@@ -42,11 +50,12 @@ const Layout = (p: { me: Me; tab: Tab; title: string; children: Child }) =>
             <div class="who">
               <span>{p.me.name || p.me.email}</span>
               <form class="inline" method="post" action="/auth/logout">
-                <button class="ghost" type="submit">Sign out</button>
+                <button type="submit">Sign out</button>
               </form>
             </div>
           </div>
         </header>
+        <div class="strip" />
         <main>{p.children}</main>
       </>
     ),
@@ -59,66 +68,218 @@ const Msg = (p: { ok?: string | undefined; err?: string | undefined }) => (
   </>
 );
 
+const MicrosoftMark = () => (
+  <svg width="18" height="18" viewBox="0 0 21 21" aria-hidden="true">
+    <rect x="1" y="1" width="9" height="9" fill="#F25022" />
+    <rect x="11" y="1" width="9" height="9" fill="#7FBA00" />
+    <rect x="1" y="11" width="9" height="9" fill="#00A4EF" />
+    <rect x="11" y="11" width="9" height="9" fill="#FFB900" />
+  </svg>
+);
+
+/** Sign-in in the Letter Studio's look: the Studio's navy bar and strip, its desk, and a letter on the letterhead. */
 export const SignInPage = (p: { error?: string | undefined; microsoft: boolean; devLogin: boolean }) =>
   Shell({
     title: "Sign in",
+    bodyClass: "si",
     children: (
-      <div class="signin">
-        <div class="box">
-          <div class="strip" />
-          <div class="pad">
-            <h1>InfyStrat Letters</h1>
-            <p class="muted">Company letters signed by the right role, through InfyStrat Sign.</p>
+      <>
+        <header class="si-bar">
+          <img src="/brand/logo-on-navy.png" alt="InfyStrat" />
+          <span>Letters</span>
+        </header>
+        <main class="si-desk">
+          <section class="si-card" aria-labelledby="si-title">
+            <p class="si-kicker">InfyStrat Letters</p>
+            <h1 id="si-title">Sign in to write and send letters</h1>
+            <p class="si-lead">Company letters on the InfyStrat letterhead, signed through InfyStrat Sign.</p>
             <Msg err={p.error} />
             {p.microsoft ? (
-              <a class="btn" href="/auth/login">Sign in with Microsoft</a>
+              <a class="si-ms" href="/auth/login">
+                <MicrosoftMark />
+                Sign in with Microsoft
+              </a>
             ) : (
               <p class="muted">Microsoft sign-in is not set up on this server yet.</p>
             )}
+            <p class="si-note">Use your InfyStrat Microsoft 365 account. Only people an admin has added can sign in.</p>
             {p.devLogin && (
-              <form method="post" action="/auth/dev-login" style="margin-top:20px">
+              <form method="post" action="/auth/dev-login" class="form si-dev">
                 <label class="field">
                   <span>Local testing: sign in as</span>
                   <input type="email" name="email" required placeholder="name@infystrat.com" />
                 </label>
-                <p><button type="submit">Dev sign-in</button></p>
+                <button type="submit">Dev sign-in</button>
               </form>
             )}
+            <ol class="si-steps">
+              <li><span><b>Write</b> in the Letter Studio, on the letterhead.</span></li>
+              <li><span><b>Sign</b> in InfyStrat Sign, with a code sent to the signer.</span></li>
+              <li><span><b>Send</b> the signed PDF to the people you choose.</span></li>
+            </ol>
+          </section>
+          <div class="si-sheet" aria-hidden="true">
+            <div class="si-lh">
+              <img src="/brand/logo-on-navy.png" alt="" />
+              <div>
+                <b>Human Resources</b>
+                <span>InfyStrat Software Services</span>
+              </div>
+            </div>
+            <div class="si-strip" />
+            <div class="si-body">
+              <p class="si-label">Employment confirmation <span>Confidential</span></p>
+              <div class="si-memo">
+                <div><span>Date</span><b>28 November 2026</b></div>
+                <div><span>Reference</span><b>HR/LTR/2026/01</b></div>
+              </div>
+              <h2>Confirmation of employment</h2>
+              <i class="ln w92" /><i class="ln w86" /><i class="ln w60" />
+              <i class="ln w95 gap" /><i class="ln w88" /><i class="ln w72" />
+              <p class="si-close">Yours sincerely,</p>
+              <svg class="si-sig" viewBox="0 0 160 44"><path d="M6 32c10-14 18-24 24-22 6 2-8 26-2 26s14-20 22-20-4 18 4 18 12-14 20-14 2 10 10 10 16-8 26-12 18-4 30-6" fill="none" stroke="#1B2F6B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              <i class="si-line" />
+              <p class="si-who">Chief Technology Officer</p>
+            </div>
+            <div class="si-foot">
+              <img src="/brand/lotus.png" alt="" />
+              <i class="ln w40" />
+            </div>
+            <div class="si-strip" />
           </div>
-        </div>
-      </div>
+        </main>
+      </>
     ),
   });
 
-export const HomePage = (p: { me: Me; roles: Role[] }) =>
+const STATUS: Record<string, { label: string; cls: string }> = {
+  draft: { label: "Draft", cls: "" },
+  pending: { label: "Waiting for signature", cls: "warn" },
+  completed: { label: "Signed", cls: "good" },
+  declined: { label: "Declined", cls: "bad" },
+  cancelled: { label: "Cancelled", cls: "" },
+};
+
+export const StatusTag = (p: { status: string }) => {
+  const s = STATUS[p.status] ?? { label: p.status, cls: "" };
+  return <span class={`tag ${s.cls}`}>{s.label}</span>;
+};
+
+const when = (iso: string | null) => (iso ? iso.slice(0, 16).replace("T", " ") + " UTC" : "");
+
+export const HomePage = (p: { me: Me; letters: LetterRow[]; ok?: string | undefined }) =>
   Layout({
     me: p.me,
     tab: "home",
     title: "Letters",
     children: (
       <>
-        <h1>Letters</h1>
-        <p class="lead">Creating and sending letters arrives in the next update.</p>
-        {p.me.isCreator ? (
-          <div class="card">
-            <h2>Roles you will be able to send to</h2>
-            <ul>
-              {p.roles
-                .filter((r) => r.active)
-                .map((r) => (
-                  <li>
-                    {r.title} ({r.code}){r.holder_email ? ` · ${r.holder_name || r.holder_email}` : ""}
-                    {!r.holder_email && <span class="tag warn"> no one assigned</span>}
-                  </li>
-                ))}
-            </ul>
+        <div class="head">
+          <div>
+            <h1>Letters</h1>
+            <p class="lead">{p.me.isAdmin ? "Every letter made in InfyStrat Letters." : "Letters you have made."}</p>
           </div>
+          {p.me.isCreator && <a class="btn" href="/studio">New letter</a>}
+        </div>
+        <Msg ok={p.ok} />
+        {!p.me.isCreator && <div class="card">You are an admin but not a creator, so you can see letters and manage roles and people, but not make letters. Tick Creator for yourself under People to make them.</div>}
+        <div class="card scroll">
+          {p.letters.length === 0 ? (
+            <p class="muted">No letters yet.</p>
+          ) : (
+            <table>
+              <thead>
+                <tr><th>Reference</th><th>Subject</th><th>Signer</th><th>Status</th><th>Created</th>{p.me.isAdmin && <th>By</th>}</tr>
+              </thead>
+              <tbody>
+                {p.letters.map((l) => (
+                  <tr>
+                    <td><a href={`/letters/${l.id}`}>{l.reference}</a></td>
+                    <td>{l.title}</td>
+                    <td>{l.role_code} · {l.signer_name}</td>
+                    <td><StatusTag status={l.status} /></td>
+                    <td class="muted">{when(l.created_at)}</td>
+                    {p.me.isAdmin && <td class="muted">{l.creator_email}</td>}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </>
+    ),
+  });
+
+export const LetterPage = (p: { me: Me; letter: LetterRow; pages: number; canSend: boolean; copies: { email: string; name: string }[]; signerOtp: boolean; ok?: string | undefined; err?: string | undefined }) => {
+  const l = p.letter;
+  return Layout({
+    me: p.me,
+    tab: "home",
+    title: l.reference,
+    children: (
+      <>
+        <p class="muted"><a href="/">Letters</a> / {l.reference}</p>
+        <div class="head">
+          <div>
+            <h1>{l.title}</h1>
+            <p class="lead">{l.reference} · to be signed by {l.signer_name} ({l.role_title}) · <StatusTag status={l.status} /></p>
+          </div>
+        </div>
+        <Msg ok={p.ok} err={p.err || (l.status === "draft" || l.status === "completed" ? l.last_error : "") || undefined} />
+        {l.status === "draft" && (
+          <div class="card actions">
+            <p>Check the letter below. InfyStrat Sign puts the signature above the line and the signing date on the "Date signed" line. Sending emails <b>{l.signer_email}</b> through InfyStrat Sign.</p>
+            <div class="row-btns">
+              <form method="post" action={`/letters/${l.id}/send`}>
+                <button type="submit" disabled={!p.canSend}>Send for signature</button>
+              </form>
+              <form method="post" action={`/letters/${l.id}/delete`}>
+                <button class="ghost" type="submit">Delete draft</button>
+              </form>
+            </div>
+            {!p.canSend && <p class="muted">Sending is switched off until the InfyStrat Sign API token is set on the server.</p>}
+          </div>
+        )}
+        {l.status === "pending" && (
+          <div class="card">
+            Sent {when(l.sent_at)}. {l.signer_name} has been emailed a link to sign.
+            {l.opened_at ? ` They opened it ${when(l.opened_at)}.` : " They have not opened it yet."}
+          </div>
+        )}
+        {l.status === "completed" && (
+          <div class="card actions">
+            <p>Signed by {l.signer_name}, {when(l.completed_at)}. The signed PDF includes InfyStrat Sign's signing certificate.</p>
+            <div class="row-btns">
+              <a class="btn" href={`/letters/${l.id}/signed`} target="_blank" rel="noopener">Open the signed PDF</a>
+            </div>
+          </div>
+        )}
+        {(l.status === "declined" || l.status === "cancelled") && (
+          <div class="card">{l.status === "declined" ? `Declined by ${l.signer_name}` : "Cancelled"}, {when(l.completed_at)}. Make a new letter if it is still needed.</div>
+        )}
+        <dl class="facts card">
+          <div><dt>Created by</dt><dd>{l.creator_email}, {when(l.created_at)}</dd></div>
+          <div><dt>Signer</dt><dd>{l.signer_name} · {l.signer_email}{p.signerOtp ? ", with a one-time code sent to that email" : ""}</dd></div>
+          <div><dt>Signed copy to</dt><dd>{p.copies.length ? p.copies.map((c) => (c.name && c.name !== c.email ? `${c.name} <${c.email}>` : c.email)).join(", ") : "No one"}</dd></div>
+          {l.envelope_id && <div><dt>InfyStrat Sign</dt><dd>Envelope {l.envelope_id}</dd></div>}
+        </dl>
+        {l.has_signed_pdf ? (
+          <iframe class="pdf" src={`/letters/${l.id}/signed`} title={`Signed PDF of ${l.reference}`}></iframe>
         ) : (
-          <div class="card">You are an admin but not a creator, so you can manage roles and people but not send letters.</div>
+          <>
+            <p class="muted">Preview. The PDF without the "Unsigned draft" marks goes only to InfyStrat Sign; the signed PDF can be downloaded here once it is signed.</p>
+            <div class="previews">
+              {Array.from({ length: p.pages }, (_, i) => (
+                <img src={`/letters/${l.id}/page/${i + 1}`} alt={`Page ${i + 1} of ${p.pages}`} loading="lazy" width="1191" height="1684" />
+              ))}
+              {p.pages === 0 && <p class="muted">The preview could not be made. Reload the page to try again.</p>}
+            </div>
+          </>
         )}
       </>
     ),
   });
+};
 
 export const RolesPage = (p: { me: Me; roles: Role[]; ok?: string | undefined; err?: string | undefined }) =>
   Layout({
@@ -162,7 +323,7 @@ export const RolesPage = (p: { me: Me; roles: Role[]; ok?: string | undefined; e
                   </td>
                   <td>
                     <form id={`role-${r.id}`} method="post" action={`/admin/roles/${r.id}`}>
-                      <button type="submit">Save</button>
+                      <button class="small" type="submit">Save</button>
                     </form>
                   </td>
                 </tr>
@@ -226,7 +387,7 @@ export const PeoplePage = (p: { me: Me; users: User[]; domains: string[]; bootst
                     <td>
                       <form id={f} method="post" action="/admin/people">
                         <input type="hidden" name="email" value={u.email} />
-                        <button type="submit">Save</button>
+                        <button class="small" type="submit">Save</button>
                       </form>
                     </td>
                   </tr>

@@ -2,7 +2,7 @@ name: Build image
 
 on:
   push:
-    branches: [main]
+    branches: [main, "feat/**"]
   pull_request:
   workflow_dispatch:
 
@@ -22,6 +22,8 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+        env:
+          CHROMIUM_PATH: /usr/bin/google-chrome
 
   image:
     needs: test
@@ -54,10 +56,12 @@ jobs:
       - name: Smoke test
         run: |
           IMG=$(echo "${{ steps.meta.outputs.tags }}" | head -1)
-          docker run -d --name t -p 3000:3000 -e APP_URL=http://localhost:3000 -e NODE_ENV=development "$IMG"
+          docker run -d --name letters-smoke -p 3000:3000 -e APP_URL=http://localhost:3000 -e NODE_ENV=development "$IMG"
           for i in $(seq 1 20); do curl -fsS http://localhost:3000/healthz && break; sleep 1; done
-          curl -fsS http://localhost:3000/signin | grep -q "InfyStrat Letters"
-          docker rm -f t
+          curl -fsS http://localhost:3000/signin | grep -q "InfyStrat Letters" || { docker logs letters-smoke; exit 1; }
+          docker exec letters-smoke /usr/bin/chromium --version
+          docker exec letters-smoke node --input-type=module -e "const m = await import('/app/dist/letter/pdf.js'); const b = await m.htmlToPdf('<p>smoke</p>', '/usr/bin/chromium'); if (b.length < 500) process.exit(1); console.log('PDF ok', b.length)"
+          docker rm -f letters-smoke
       - name: Summary
         if: github.event_name != 'pull_request'
         run: |

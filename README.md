@@ -10,12 +10,36 @@ It runs at `letters.infystrat.com` as its own container. It never changes InfySt
 
 | Step | What | State |
 | --- | --- | --- |
-| 1 | Skeleton: Microsoft sign-in, people allow-list, roles, activity log, image build | This PR |
-| 2 | One letter end to end: letterhead PDF, signature placement, send through Sign | Next |
-| 3 | Status from Sign webhooks, signed-PDF storage, completion email | |
-| 4 | Letter types with forms, reference numbers per department | |
-| 5 | Cancel, declined handling | |
-| 6 | Go live: nginx, TLS, DNS, nightly backup, handover | |
+| 1 | Skeleton: Microsoft sign-in, people allow-list, roles, activity log, image build | Done |
+| 2 | One letter end to end: letterhead PDF, signature placement, send through Sign | Done |
+| 3 | Status from Sign webhooks, signed-PDF storage | Done (completion email not yet) |
+| 4 | Letter Studio as the editor, reference numbers per department | Done |
+| 5 | Cancel, declined handling | Declined and cancelled come from Sign; cancelling from Letters not yet |
+| 6 | Go live: nginx, TLS, DNS, nightly backup, handover | Live; backup cron and handover to do |
+
+## How a letter is made
+
+1. A creator writes the letter in the **Letter Studio** at `/studio` (`studio/index.html`, served through the checked
+   patches in `src/studio/studio.ts` and the bridge in `studio/bridge.js`) and picks the role that signs.
+2. **Submit for signature** posts the letter as JSON. The server checks it (no `[bracketed]` fields, a role with someone
+   assigned), takes the next reference for the department and year (`HR/LTR/2026/01`), puts in the role's signer and
+   prints the Studio page in Chromium without the draft watermark.
+3. The print page puts invisible marker words in the signing space and on the "Date signed" line. The app reads their
+   positions back out of the PDF (`src/letter/locate.ts`), so the fields land on the right page however long the letter.
+4. The creator checks the PDF and presses **Send for signature**. The app creates an envelope in InfyStrat Sign with the
+   role's signer and the two fields, and sends it (`src/sign/client.ts`, Sign API v2). The letter shows as
+   *Waiting for signature*.
+5. InfyStrat Sign calls `POST /webhooks/sign` (`src/sign/webhook.ts`) when the signer opens, signs, declines or the
+   envelope is cancelled. On completion the app fetches the signed PDF (with Sign's certificate) and keeps it; the letter
+   page then shows it. If the fetch fails it is retried when someone opens the signed PDF.
+
+### Connecting InfyStrat Sign
+
+| Setting | Where |
+| --- | --- |
+| `SIGN_API_TOKEN` | Sign › team settings › API tokens. In the server's `.env`. Turns sending on. |
+| `SIGN_WEBHOOK_SECRET` | Any long random string, in the server's `.env`, and the same value as the webhook's secret in Sign. |
+| Webhook | Sign › team settings › Webhooks: URL `https://letters.infystrat.com/webhooks/sign`, events DOCUMENT_OPENED, DOCUMENT_COMPLETED, DOCUMENT_REJECTED, DOCUMENT_CANCELLED. Create it in the same team as the API token. |
 
 ## Who can do what
 

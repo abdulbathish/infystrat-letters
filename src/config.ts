@@ -31,6 +31,17 @@ const schema = z
       .default("")
       .transform((v) => v === "1" || v === "true"),
     SESSION_HOURS: z.coerce.number().positive().default(12),
+    /** InfyStrat Sign address and an API token from Settings > API tokens. Letters can't be sent without them. */
+    SIGN_URL: z.url().default("https://sign.infystrat.com"),
+    SIGN_API_TOKEN: z.string().default(""),
+    // Shared secret InfyStrat Sign sends in X-Documenso-Secret with each webhook call.
+    SIGN_WEBHOOK_SECRET: z.string().default(""),
+    // "0" turns off the emailed one-time code signers must enter before signing.
+    SIGN_SIGNER_OTP: z.enum(["0", "1"]).default("1"),
+    // "0" turns off Microsoft 365 directory search in the people picker (needs Graph User.Read.All, application, admin consent).
+    DIRECTORY_SEARCH: z.enum(["0", "1"]).default("1"),
+    /** Chromium used to print letters to PDF. */
+    CHROMIUM_PATH: z.string().default("/usr/bin/chromium"),
   })
   .superRefine((c, ctx) => {
     if (c.NODE_ENV === "production") {
